@@ -49,19 +49,27 @@ theorem SystemInv.init_state (entry : BitVec 64) (ram : Array (BitVec 8))
     SystemInv (init_state entry ram device tape hostIO) := by
   constructor <;> simp [_root_.init_state]
 
-/-- An honest trace begins with legal system values; for example, both
+/-- Jolt's initial state has legal system values; for example, both
 reservation virtual registers initially contain zero. -/
-theorem SystemInv.initialState {inst : JoltInstance SourceInstruction}
-    {inputs : JoltPrivateInputs} (trace : HonestTrace inst inputs) :
-    SystemInv trace.initialState := by
+theorem SystemInv.ofInitialized {inst : JoltInstance SourceInstruction}
+    {inputs : JoltPrivateInputs} {init : SailJoltState}
+    (built : inst.initial_state inputs = some init) :
+    SystemInv init := by
   obtain ⟨layout, _, _, _, _, initialized⟩ :=
-    initial_state_build inst inputs _ trace.initialized
+    initial_state_build inst inputs _ built
   obtain ⟨_, _, _, _, shape⟩ := JoltConstraints.initialState_shape _ _ _ _ _ _ initialized
   rw [shape]
   apply (SystemInv.init_state inst.program.entry_address
     (initialRam layout inst.program.memory_init) { memory_layout := layout, panic := false }
     { bytes := inputs.advice_tape, readPosition := 0 }).of_vregs
   rfl
+
+/-- An honest trace begins with legal system values; for example, both
+reservation virtual registers initially contain zero. -/
+theorem SystemInv.initialState {inst : JoltInstance SourceInstruction}
+    {inputs : JoltPrivateInputs} (trace : HonestTrace inst inputs) :
+    SystemInv trace.initialState :=
+  SystemInv.ofInitialized trace.initialized
 
 private def VFrame (r : JoltISA.VReg) (s t : SailJoltState) : Prop :=
   t.vregs r = s.vregs r

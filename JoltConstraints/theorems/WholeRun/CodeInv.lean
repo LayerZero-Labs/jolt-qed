@@ -87,18 +87,18 @@ private theorem protected_of_covers (jt : SailJoltState) {x : BitVec 64 × Bool}
   simp only [JoltISA.Mmu.protected_byte, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
   exact Or.inl (Or.inl (Or.inl (Or.inl ⟨by omega, by omega⟩)))
 
-/-- **The code starts intact.** In the initial state of every honest trace, Jolt's memory map
-holds the image's bytes, the image ends below the heap end, and the code region, which the
-loader computes from the program's rows, covers every row that has an image byte. -/
-theorem JoltCodeIntact.initial {joltInstance : JoltInstance SourceInstruction}
-    {privateInputs : JoltPrivateInputs} (trace : HonestTrace joltInstance privateInputs) :
-    JoltCodeIntact joltInstance.program trace.initialState := by
-  have built := trace.initialized
+/-- **The code starts intact.** In Jolt's initial state, Jolt's memory map holds the image's
+bytes, the image ends below the heap end, and the code region, which the loader computes from the
+program's rows, covers every row that has an image byte. -/
+theorem JoltCodeIntact.ofInitialized {joltInstance : JoltInstance SourceInstruction}
+    {privateInputs : JoltPrivateInputs} {init : SailJoltState}
+    (built : joltInstance.initial_state privateInputs = some init) :
+    JoltCodeIntact joltInstance.program init := by
   refine ⟨JoltConstraints.initial_state_program_end_le_heap_end joltInstance privateInputs _ built,
     ?_⟩
   intro row hrow k hk b hb
   refine ⟨?_, ?_⟩
-  · have hget : trace.initialState.sail.mem.get? (row.address.toNat + k) = some b :=
+  · have hget : init.sail.mem.get? (row.address.toNat + k) = some b :=
       sailInit_get?_image joltInstance privateInputs _ built _ b hb
     simp only [JoltISA.Mmu.ram_byte, hget, Option.getD_some]
   · obtain ⟨layout, _, _, _, _, hinit⟩ :=
@@ -117,8 +117,16 @@ theorem JoltCodeIntact.initial {joltInstance : JoltInstance SourceInstruction}
       split at hk <;> omega
     rw [codeRegionOf_eq] at hregion
     obtain ⟨hlow, hcov⟩ := codeRegionAt_covers hregion hx hne
-    refine protected_of_covers trace.initialState (x := (row.address, row.is_compressed)) ?_ ?_ hk
+    refine protected_of_covers init (x := (row.address, row.is_compressed)) ?_ ?_ hk
     · rw [hshape]; exact hlow
     · rw [hshape]; exact hcov
+
+/-- **The code starts intact.** In the initial state of every honest trace, Jolt's memory map
+holds the image's bytes, the image ends below the heap end, and the code region, which the
+loader computes from the program's rows, covers every row that has an image byte. -/
+theorem JoltCodeIntact.initial {joltInstance : JoltInstance SourceInstruction}
+    {privateInputs : JoltPrivateInputs} (trace : HonestTrace joltInstance privateInputs) :
+    JoltCodeIntact joltInstance.program trace.initialState :=
+  JoltCodeIntact.ofInitialized trace.initialized
 
 end WholeRun

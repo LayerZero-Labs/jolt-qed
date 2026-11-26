@@ -77,7 +77,9 @@ private theorem source_segment (image : Rv64ProgramImage SourceInstruction)
   exact ⟨source, rows, before, after, source_at image bytecode expanded accepted source member,
     emits, splitRows, firstIndex.symm⟩
 
-private theorem segment_row {bytecode : Array JoltInstructionRow}
+/-- Row `k` of a segment sits at `before.length + k` of the bytecode.
+For example, the second row of a DIV expansion that starts at index 10 is at index 11. -/
+theorem segment_row {bytecode : Array JoltInstructionRow}
     {rows before after : List JoltInstructionRow}
     (splitRows : bytecode.toList = before ++ rows ++ after)
     (k : Nat) (inside : k < rows.length) :
@@ -86,7 +88,9 @@ private theorem segment_row {bytecode : Array JoltInstructionRow}
     List.getElem?_append_right (by omega), Nat.add_sub_cancel_left,
     List.getElem?_append_left inside, List.getElem?_eq_getElem inside]
 
-private theorem segment_get {bytecode : Array JoltInstructionRow}
+/-- `segment_row` read at a `Fin` index.
+For example, the bytecode row at index 11 is the second row of a DIV expansion starting at 10. -/
+theorem segment_get {bytecode : Array JoltInstructionRow}
     {rows before after : List JoltInstructionRow}
     (splitRows : bytecode.toList = before ++ rows ++ after)
     (k : Nat) (inside : k < rows.length) (i : Fin bytecode.size)
@@ -95,7 +99,10 @@ private theorem segment_get {bytecode : Array JoltInstructionRow}
   rw [← position, Array.getElem?_eq_getElem i.isLt] at h
   exact Option.some.inj h
 
-private theorem segment_compressed {bytecode : Array JoltInstructionRow}
+/-- The first row of a source row's segment reads the source's compressed flag
+(`source_is_compressed`), which stamping puts on the segment's last row.
+For example, the segment of a `c.addi` row is compressed. -/
+theorem segment_compressed {bytecode : Array JoltInstructionRow}
     {source : SourceInstructionRow SourceInstruction} {rows before after : List JoltInstructionRow}
     (emits : expand_instruction source = some rows)
     (splitRows : bytecode.toList = before ++ rows ++ after)
@@ -152,23 +159,31 @@ private theorem trace_segment {joltInstance : JoltInstance SourceInstruction}
 
 /-- Patch the next available advice value into one instruction, for example the
 quotient into a VirtualAdvice row of DIV. -/
-private def patchHead (values : List (BitVec 64)) : JoltISA.Instr → JoltISA.Instr
+def patchHead (values : List (BitVec 64)) : JoltISA.Instr → JoltISA.Instr
   | .VirtualAdvice dst placeholder imm => .VirtualAdvice dst (values.headD placeholder) imm
   | instruction => instruction
 
-private theorem patchAdvice_cons (values : List (BitVec 64))
+/-- `patchAdvice` on a nonempty list patches the head and drops one value after a
+VirtualAdvice row.
+For example, `[VirtualAdvice, ADD]` with `[7]` patches `7` into the first row. -/
+theorem patchAdvice_cons (values : List (BitVec 64))
     (instruction : JoltISA.Instr) (rest : List JoltISA.Instr) :
     patchAdvice values (instruction :: rest) = patchHead values instruction ::
       patchAdvice (if instruction.adviceValue?.isSome then values.tail else values) rest := by
   cases instruction <;> rfl
 
-private theorem patchAdvice_length (values : List (BitVec 64)) (instructions : List JoltISA.Instr) :
+/-- Patching keeps the number of rows.
+For example, DIV's rows patched with its quotient are still its rows. -/
+theorem patchAdvice_length (values : List (BitVec 64)) (instructions : List JoltISA.Instr) :
     (patchAdvice values instructions).length = instructions.length := by
   induction instructions generalizing values with
   | nil => rfl
   | cons instruction rest ih => rw [patchAdvice_cons]; simp only [List.length_cons, ih]
 
-private theorem patchAdvice_get (values : List (BitVec 64)) (instructions : List JoltISA.Instr)
+/-- Row `k` of a patched list is row `k` patched with the values left after the earlier
+VirtualAdvice rows.
+For example, the second VirtualAdvice row of a list takes the second value. -/
+theorem patchAdvice_get (values : List (BitVec 64)) (instructions : List JoltISA.Instr)
     (k : Nat) (inside : k < instructions.length) :
     (patchAdvice values instructions)[k]'(by rw [patchAdvice_length]; exact inside) =
       patchHead (values.drop ((instructions.take k).filter (·.adviceValue?.isSome)).length)
@@ -194,7 +209,11 @@ private theorem patchHead_runtime (values : List (BitVec 64))
     Option.map_some, patchHead] at agrees ⊢
   exact congrArg (fun v => JoltISA.Instr.VirtualAdvice _ v _) (Option.some.inj agrees)
 
-private theorem segment_start {bytecode : Array JoltInstructionRow}
+/-- An expansion that starts at step `base` and has no later start up to `base + offset`
+contains step `base + offset`.
+For example, every step of a DIV expansion starting at step 10 lies in the expansion
+starting at 10. -/
+theorem segment_start {bytecode : Array JoltInstructionRow}
     (traceRows : Array (TraceRow bytecode)) (base offset : Nat)
     (starts : stepNOfTraceIsStartOfNewExpansion traceRows base = true)
     (later : ∀ k, 0 < k → k ≤ offset →
@@ -211,7 +230,10 @@ private theorem segment_start {bytecode : Array JoltInstructionRow}
     rw [show base + offset + 1 = base + (offset + 1) by omega, noStart]
     exact ih (fun k positive inside => later k positive (by omega))
 
-private theorem segment_advice_count {bytecode : Array JoltInstructionRow}
+/-- Inside an expansion whose rows are `rows`, the advice steps before offset `offset` are
+the VirtualAdvice rows among the first `offset` rows.
+For example, the third row of a DIV expansion sees the one VirtualAdvice row before it. -/
+theorem segment_advice_count {bytecode : Array JoltInstructionRow}
     (traceRows : Array (TraceRow bytecode)) (base : Nat) (rows : List JoltInstructionRow)
     (inside : base + rows.length ≤ traceRows.size)
     (ordered : ∀ k (hk : k < rows.length),
@@ -297,7 +319,9 @@ private theorem segment_patched {joltInstance : JoltInstance SourceInstruction}
   exact (congrArg (patchHead _) mapEq).trans
     (patched.trans (congrArg (patchHead _) byteEq)).symm
 
-private theorem exec_seq (instructions : List JoltISA.Instr) (states : Nat → SailJoltState)
+/-- A sequence retires when each of its rows retires in turn.
+For example, `[ADDI, ADDI]` retires from `s` when each ADDI retires. -/
+theorem exec_seq (instructions : List JoltISA.Instr) (states : Nat → SailJoltState)
     (runs : ∀ k (hk : k < instructions.length),
       JoltISA.execInstr instructions[k] (states k) = .ok RETIRE_SUCCESS (states (k + 1))) :
     JoltISA.execProgram (JoltISA.Program.seq instructions) (states 0) =
@@ -523,17 +547,25 @@ decreasing_by
   have := segment.advances
   omega
 
-private theorem initial_nextPC {joltInstance : JoltInstance SourceInstruction}
-    {inputs : JoltPrivateInputs} (trace : HonestTrace joltInstance inputs) :
-    trace.initialState.sail.regs.get? Register.nextPC = some joltInstance.program.entry_address := by
+/-- Jolt's initial state has `nextPC` at the program's entry.
+For example, an ELF with entry `0x80000000` starts with `nextPC = 0x80000000`. -/
+theorem initialized_nextPC {joltInstance : JoltInstance SourceInstruction}
+    {inputs : JoltPrivateInputs} {init : SailJoltState}
+    (built : joltInstance.initial_state inputs = some init) :
+    init.sail.regs.get? Register.nextPC = some joltInstance.program.entry_address := by
   obtain ⟨layout, _, _, _, _, initialized⟩ := initial_state_build
-    joltInstance inputs trace.initialState trace.initialized
+    joltInstance inputs init built
   obtain ⟨_, _, _, _, shape⟩ := JoltConstraints.initialState_shape _ _ _ _ _ _ initialized
   rw [shape]
   exact init_state_register joltInstance.program.entry_address
     (initialRam layout joltInstance.program.memory_init)
     { panic := false, memory_layout := layout }
     { bytes := inputs.advice_tape, readPosition := 0 } {} Register.nextPC
+
+private theorem initial_nextPC {joltInstance : JoltInstance SourceInstruction}
+    {inputs : JoltPrivateInputs} (trace : HonestTrace joltInstance inputs) :
+    trace.initialState.sail.regs.get? Register.nextPC = some joltInstance.program.entry_address :=
+  initialized_nextPC trace.initialized
 
 /-- Every honest trace is a nonempty chain of whole source-instruction blocks.
 Each block runs its image row with the honest advice, the first starts at the

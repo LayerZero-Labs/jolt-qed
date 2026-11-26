@@ -57,6 +57,60 @@ private theorem halt_blockInstrs (row : SourceInstructionRow SourceInstruction)
       MAX_FINAL_ROWS_PER_SOURCE, stamp_sequence, patchAdvice] at expanded ⊢ <;>
     exact expanded.symm
 
+/-- The single row an explicit halt source expands to: `JoltSuccess` or `Panic` on the
+scratch register v40.
+For example, EBREAK expands to `Panic v40`.
+Jolt at `ff6fc6568`: `crates/jolt-program/src/expand/control_flow/ebreak.rs` (`expand_ebreak`). -/
+def haltInstr : JoltHaltKind → JoltISA.Instr
+  | .success => .JoltSuccess (.vreg JoltISA.systemScratchVReg)
+  | .panic => .Panic (.vreg JoltISA.systemScratchVReg)
+
+/-- A halt source expands to one bytecode row, which runs `haltInstr`.
+For example, a `jolt.success` row expands to one `JoltSuccess v40` row. -/
+theorem halt_expand (row : SourceInstructionRow SourceInstruction) (kind : JoltHaltKind)
+    (source : row.instruction = haltSource kind) :
+    ∃ r, expand_instruction row = some [r] ∧ r.instruction = haltInstr kind := by
+  cases kind <;>
+    simp [expand_instruction, source, haltSource, SourceInstruction.expand,
+      ExpandedSource.ofProgram, ExpandedSource.ofNative, JoltISA.Instr.rewriteNative,
+      JoltISA.sideEffectingDst, JoltISA.sideEffectingRdZeroDst, JoltISA.ebreakProgram,
+      JoltISA.Program.instrs, MAX_FINAL_ROWS_PER_SOURCE, stamp_sequence, haltInstr] <;> rfl
+
+/-- The rows Jolt runs for a halt source are the one `haltInstr` row, whatever the state.
+For example, an EBREAK block runs `[Panic v40]`. -/
+theorem halt_blockInstrs_eq (row : SourceInstructionRow SourceInstruction)
+    (state : SailJoltState) (kind : JoltHaltKind)
+    (source : row.instruction = haltSource kind) :
+    blockInstrs row state = some [haltInstr kind] := by
+  cases kind <;>
+    simp [blockInstrs, expand_instruction, source, haltSource, SourceInstruction.expand,
+      ExpandedSource.ofProgram, ExpandedSource.ofNative, JoltISA.Instr.rewriteNative,
+      JoltISA.sideEffectingDst, JoltISA.sideEffectingRdZeroDst, JoltISA.ebreakProgram,
+      JoltISA.Program.instrs, MAX_FINAL_ROWS_PER_SOURCE, stamp_sequence, patchAdvice,
+      haltInstr] <;> rfl
+
+/-- **A halt block always runs.** At an image row holding a halt source, with `nextPC` at the
+row, Jolt's halt row retires: it writes the link to v40, restores `nextPC` to the row's address
+and records the halt (`JoltISA.execHalt_vreg_run`).
+For example, an EBREAK row reached from any state runs as a panic block. -/
+theorem Block.halt_runs {program : Rv64ProgramImage SourceInstruction}
+    {row : SourceInstructionRow SourceInstruction} {pre : SailJoltState} (kind : JoltHaltKind)
+    (source : row.instruction = haltSource kind) (atRow : rowAt program row.address = some row)
+    (continues : pre.sail.regs.get? Register.nextPC = some row.address) :
+    ∃ post, (Block.mk row pre post).Runs program := by
+  let start := advance_pc row.address row.is_compressed pre
+  have readNext := readReg_eq_of_get? Register.nextPC start.sail
+    (row.address + (if row.is_compressed then 2 else 4)) (by simp [start, advance_pc])
+  have readPC := readReg_eq_of_get? Register.PC start.sail row.address
+    (by simp [start, advance_pc, Std.ExtDHashMap.get?_insert])
+  have haltExec := JoltISA.execHalt_vreg_run kind JoltISA.systemScratchVReg start _ _
+    (by change ¬ (40 : Nat) < 32; omega) readNext readPC
+  obtain ⟨post, step⟩ : ∃ post,
+      JoltISA.execInstr (haltInstr kind) start = .ok RETIRE_SUCCESS post := by
+    cases kind <;> exact ⟨_, haltExec⟩
+  exact ⟨post, atRow, continues, [haltInstr kind], halt_blockInstrs_eq row _ kind source,
+    (JoltISA.execProgram_instr_run_retire _ _ _ _ step).trans rfl⟩
+
 /-- A source halt preserves the shared byte map and layout, restores its address
 and records its kind and claim.
 For example, `jolt.success` records false even if an earlier device claim was true. -/
