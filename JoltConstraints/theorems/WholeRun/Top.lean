@@ -127,7 +127,10 @@ theorem HonestTrace.haltPrefix {joltInstance : JoltInstance SourceInstruction}
   obtain ⟨pre, halt, final, h1, h2, h3, h4, h5, h6, h7, ht⟩ := HonestTrace.halt_prefix trace
   exact ⟨pre, halt, final, ⟨h1, h2, ht, h3, h4, h5, h6, h7⟩⟩
 
-private theorem chain_layout (program : Rv64ProgramImage SourceInstruction) :
+/-- Blocks that run and follow each other from `p` keep `p`'s memory layout: no Jolt row
+changes it.
+For example, every block of a run from Jolt's initial state has the initial layout. -/
+theorem chain_layout (program : Rv64ProgramImage SourceInstruction) :
     ∀ (bs : List Block) (p : SailJoltState), bs.IsChain (fun b c => b.post = c.pre) →
       (∀ b ∈ bs, b.Runs program) → (∀ f ∈ bs.head?, f.pre = p) →
       ∀ b ∈ bs, b.pre.jolt_device.memory_layout = p.jolt_device.memory_layout ∧

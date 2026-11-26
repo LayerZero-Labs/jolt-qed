@@ -74,7 +74,8 @@ theorem halt_expand (row : SourceInstructionRow SourceInstruction) (kind : JoltH
     simp [expand_instruction, source, haltSource, SourceInstruction.expand,
       ExpandedSource.ofProgram, ExpandedSource.ofNative, JoltISA.Instr.rewriteNative,
       JoltISA.sideEffectingDst, JoltISA.sideEffectingRdZeroDst, JoltISA.ebreakProgram,
-      JoltISA.Program.instrs, MAX_FINAL_ROWS_PER_SOURCE, stamp_sequence, haltInstr] <;> rfl
+      JoltISA.Program.instrs, MAX_FINAL_ROWS_PER_SOURCE, stamp_sequence, haltInstr]
+  rfl
 
 /-- The rows Jolt runs for a halt source are the one `haltInstr` row, whatever the state.
 For example, an EBREAK block runs `[Panic v40]`. -/
@@ -87,7 +88,8 @@ theorem halt_blockInstrs_eq (row : SourceInstructionRow SourceInstruction)
       ExpandedSource.ofProgram, ExpandedSource.ofNative, JoltISA.Instr.rewriteNative,
       JoltISA.sideEffectingDst, JoltISA.sideEffectingRdZeroDst, JoltISA.ebreakProgram,
       JoltISA.Program.instrs, MAX_FINAL_ROWS_PER_SOURCE, stamp_sequence, patchAdvice,
-      haltInstr] <;> rfl
+      haltInstr]
+  rfl
 
 /-- **A halt block always runs.** At an image row holding a halt source, with `nextPC` at the
 row, Jolt's halt row retires: it writes the link to v40, restores `nextPC` to the row's address
