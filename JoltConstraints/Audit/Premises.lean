@@ -1,4 +1,5 @@
 import JoltConstraints.theorems.WholeRun.Top
+import JoltConstraints.theorems.WholeRun.SailCompleteness
 import JoltConstraints.theorems.Completeness.completeness
 import JoltConstraints.Audit.Commands
 
@@ -32,8 +33,8 @@ stops building when that happens.
 /-! ## The headline theorems
 
 `JoltInstance.soundness` and `JoltInstance.completeness` (with its existential form) are the
-constraint-level theorems; `HonestTrace.sail_reproduces` and `JoltInstance.sail_soundness` are the
-whole-run theorems of `docs/whole-run-theorem.md`. -/
+constraint-level theorems; `HonestTrace.sail_reproduces`, `JoltInstance.sail_soundness` and
+`JoltInstance.sail_completeness` are the whole-run theorems of `docs/whole-run-theorem.md`. -/
 
 #expect_binders JoltInstance.soundness
   "F : Type"
@@ -88,13 +89,45 @@ whole-run theorems of `docs/whole-run-theorem.md`. -/
   "elf : WholeRun.ElfSections"
   "hdecoded : joltInstance.program.DecodedFrom elf"
 
+#expect_binders JoltInstance.sail_completeness
+  "F : Type"
+  "inst : Field F"
+  "joltInstance : JoltInstance SourceInstruction"
+  "privateInputs : JoltPrivateInputs"
+  "init : SailJoltState"
+  "initialized : joltInstance.initial_state privateInputs = some init"
+  "accepted : joltInstance.bytecode.isSome = true"
+  "valid : joltInstance.validate_inputs = true"
+  "ramBounds : ∃ minimum maximum, joltInstance.verifier_ram_bounds = some (minimum, maximum) ∧ minimum ≤ maximum"
+  "setupSized : joltInstance.max_padded_trace_length.toNat ≤ 2 ^ 63"
+  "elf : WholeRun.ElfSections"
+  "hdecoded : joltInstance.program.DecodedFrom elf"
+  "run : ℕ → SailState"
+  "n : ℕ"
+  "start : run 0 = WholeRun.sailInit init"
+  "steps : ∀ k < n, ∃ v, LeanRV64D.Functions.try_step 0 false (run k) = EStateM.Result.ok v (run (k + 1))"
+  "kind : JoltHaltKind"
+  "stops : WholeRun.SailHalted joltInstance.program (run n) kind"
+  "fits : ∃ padded, ProverConfig.checkedTraceLength (WholeRun.sailRowCount joltInstance.program run (n + 1)) = some padded ∧ padded ≤ joltInstance.max_padded_trace_length.toNat"
+  "follows : WholeRun.JoltFollows joltInstance.program init.jolt_device.memory_layout.get_lowest_address.toNat run n"
+  "claimsOutputs : trimTrailingZeros (init.jolt_device.outputsOf (run n).mem) = trimTrailingZeros joltInstance.outputs"
+  "claimsPanic : joltInstance.panic = (kind == JoltHaltKind.panic)"
+
 /-! ## Structures that carry premises
 
-A premise can also hide in a field: `BlockConforms` is a premise of the whole-run theorems, and
-each proof field of `Rv64ProgramImage` is a fact every instance must carry. -/
+A premise can also hide in a field: `BlockConforms` is a premise of the whole-run theorems,
+`JoltStep` is what `JoltFollows`, a premise of `JoltInstance.sail_completeness`, asks at each step,
+and each proof field of `Rv64ProgramImage` is a fact every instance must carry. -/
 
 #expect_fields WholeRun.BlockConforms
   "riscv : ∃ i, b.row.instruction = SourceInstruction.riscv i"
+
+#expect_fields WholeRun.JoltStep
+  "pre : b.pre = jt"
+  "runs : WholeRun.Block.Runs program b"
+  "accesses : WholeRun.Block.AccessesInMap lowest b"
+  "conforms : WholeRun.BlockConforms program b"
+  "not_ebreak : b.row.instruction ≠ SourceInstruction.riscv RiscvInstruction.EBREAK"
 
 #expect_fields Rv64ProgramImage
   "instructions : Array (SourceInstructionRow Source)"

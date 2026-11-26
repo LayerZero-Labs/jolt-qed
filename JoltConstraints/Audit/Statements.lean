@@ -46,6 +46,7 @@ theorems `Premises.lean` lists.
   headline JoltInstance.completeness_someWitness
   headline WholeRun.HonestTrace.sail_reproduces
   headline JoltInstance.sail_soundness
+  headline JoltInstance.sail_completeness
   witness JoltConstraints.Audit.joltField_not_implied
   witness JoltConstraints.Audit.blockConformsRiscv_not_implied
   witness JoltConstraints.Audit.memoryInitInProgram_not_derived
@@ -119,6 +120,42 @@ statement JoltInstance.sail_soundness
                                       final.halted = some kind ∧
                                         joltInstance.panic = (kind == JoltHaltKind.panic) ∧
                                           (WholeRun.SailHalted joltInstance.program s kind ∨ halt = final))
+statement JoltInstance.sail_completeness
+  ∀ {F : Type} [inst : Field F] (joltInstance : JoltInstance SourceInstruction) (privateInputs : JoltPrivateInputs)
+    {init : SailJoltState},
+    joltInstance.initial_state privateInputs = some init →
+      joltInstance.bytecode.isSome = true →
+        joltInstance.validate_inputs = true →
+          (∃ minimum maximum, joltInstance.verifier_ram_bounds = some (minimum, maximum) ∧ minimum ≤ maximum) →
+            joltInstance.max_padded_trace_length.toNat ≤ 2 ^ 63 →
+              ∀ {elf : WholeRun.ElfSections},
+                joltInstance.program.DecodedFrom elf →
+                  ∀ (run : ℕ → SailState) (n : ℕ),
+                    run 0 = WholeRun.sailInit init →
+                      (∀ k < n, ∃ v, LeanRV64D.Functions.try_step 0 false (run k) = EStateM.Result.ok v (run (k + 1))) →
+                        ∀ (kind : JoltHaltKind),
+                          WholeRun.SailHalted joltInstance.program (run n) kind →
+                            (∃ padded,
+                                ProverConfig.checkedTraceLength (WholeRun.sailRowCount joltInstance.program run (n + 1)) =
+                                    some padded ∧
+                                  padded ≤ joltInstance.max_padded_trace_length.toNat) →
+                              WholeRun.JoltFollows joltInstance.program
+                                  init.jolt_device.memory_layout.get_lowest_address.toNat run n →
+                                trimTrailingZeros (init.jolt_device.outputsOf (run n).mem) =
+                                    trimTrailingZeros joltInstance.outputs →
+                                  joltInstance.panic = (kind == JoltHaltKind.panic) →
+                                    ∃ trace config,
+                                      ∃ (proverAccepts : Trace.prover_config joltInstance trace.toTrace = some config),
+                                        trace.initialState = init ∧
+                                          trace.rows.size = WholeRun.sailRowCount joltInstance.program run (n + 1) ∧
+                                            Trace.matches_outputs joltInstance trace.toTrace ∧
+                                              trace.SpoilAssertsPass ∧
+                                                JoltConstraints.AllConstraints joltInstance
+                                                  (JoltConstraints.adviceBlockWords
+                                                    trace.initialState.jolt_device.memory_layout
+                                                    (TraceWitness.initialRamWord trace.toTrace))
+                                                  (HonestTrace.honestWitness (trace.witness_params config proverAccepts)
+                                                    trace)
 statement JoltConstraints.Audit.joltField_not_implied
   ¬JoltField (ZMod 2)
 statement JoltConstraints.Audit.blockConformsRiscv_not_implied
@@ -571,6 +608,7 @@ fingerprint e4ed76d6ee0e2df1 JoltInstance.one_hot_fits_setup
 fingerprint 716bc56a18818986 JoltInstance.public_io
 fingerprint f940de405774e031 JoltInstance.ramRegionFits
 fingerprint 093b6a70d53010e6 JoltInstance.ram_size_in_bounds
+fingerprint 98acc0d4c5599751 JoltInstance.sail_completeness
 fingerprint 2f6f6df4326cb3ca JoltInstance.sail_soundness
 fingerprint f34cd7d0b356c5d7 JoltInstance.soundness
 fingerprint 64b129d2ccc27442 JoltInstance.validate_inputs
@@ -703,7 +741,9 @@ fingerprint 02e3f3277f09ccb5 TraceWitness.rowLookupOutput
 fingerprint a988f22008f5ae72 TraceWitness.sourceRegisterAddress
 fingerprint 33bf2422223b1ee9 VReg
 fingerprint 6a51c8df842ef21a ValidRun
+fingerprint b3235ddd40a02939 WholeRun.AccessInMap
 fingerprint fe381e70f29f9a3f WholeRun.Block
+fingerprint 2bcbc1e233d0964d WholeRun.Block.AccessesInMap
 fingerprint ab3f694ac093b6e6 WholeRun.Block.FirstRowAt
 fingerprint a9b91d6674ea5b4b WholeRun.Block.Runs
 fingerprint 2983d17f3a038dee WholeRun.Block.start
@@ -723,17 +763,25 @@ fingerprint ec5ce1b13adc0e38 WholeRun.ElfSections.loaded
 fingerprint fb52f307ba131b33 WholeRun.HaltObservation
 fingerprint a405f873fc59eb47 WholeRun.HaltPrefix
 fingerprint 1b0363385504cd5a WholeRun.HonestTrace.sail_reproduces
+fingerprint a57277089f5dff70 WholeRun.JoltCodeIntact
 fingerprint 1348ccfbe62b98a1 WholeRun.JoltCustomInstruction.decode?
+fingerprint f23fb655dc87465e WholeRun.JoltFollows
+fingerprint 26c96314b943d51e WholeRun.JoltStep
 fingerprint 375a6f2e8dc24355 WholeRun.MappingSymbol
 fingerprint 89edf4f321aa3464 WholeRun.MappingSymbol.ctorIdx
+fingerprint 8a01b7f8aa6bc127 WholeRun.MisaC
 fingerprint b17baf33b5c90b02 WholeRun.NextIsHalt
 fingerprint 32fcb6015b07c589 WholeRun.Related
 fingerprint b06ce22c7310c005 WholeRun.RowFromParcel
+fingerprint dadf00f5518b7e8d WholeRun.RunInv
+fingerprint 5aff25ae0520a796 WholeRun.RunRel
 fingerprint 7135a95ee2e370a8 WholeRun.SailHalted
+fingerprint c58ef0c0cc124fa1 WholeRun.SystemInv
 fingerprint 2f021d76f2366dc5 WholeRun.blockInstrs
 fingerprint e79dfa07d8557845 WholeRun.dataRangesFrom
 fingerprint 767220dc37c53f84 WholeRun.decodeText
 fingerprint 161000ff0a0a2891 WholeRun.haltSource
+fingerprint 18991aaa7aa63156 WholeRun.imageByte?
 fingerprint 3835643eb3ad3077 WholeRun.instDecidableEqMappingSymbol
 fingerprint cb3a8d4a544d75ab WholeRun.ioRegion
 fingerprint b7d3b56606a03b34 WholeRun.lastByte
@@ -747,8 +795,10 @@ fingerprint 23589c4b6b01735d WholeRun.platformPma
 fingerprint 9fd6ee77f32483df WholeRun.ramRegion
 fingerprint 00271c152c1f2b53 WholeRun.rangeBytes
 fingerprint 26642dda90b079f9 WholeRun.rowAt
+fingerprint ca15f20312b31d28 WholeRun.rowCountAt
 fingerprint 68432efd28101fad WholeRun.sailInit
 fingerprint 589bce4e9a7d420e WholeRun.sailRegs
+fingerprint 2f70a7801b2d7e4f WholeRun.sailRowCount
 fingerprint 534d6996de07db3a WholeRun.sailRun
 fingerprint 93e05be3107f79d1 WholeRun.segmentsFrom
 fingerprint 2bef265e289c477e WholeRun.textSegments

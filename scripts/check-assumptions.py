@@ -95,6 +95,12 @@ def expected_lists():
     return items
 
 
+def binder_theorems():
+    """Return the theorems whose binders Audit/Premises.lean lists (`#expect_binders`)."""
+    text = strip_comments_keep_strings((ROOT / "JoltConstraints/Audit/Premises.lean").read_text())
+    return set(re.findall(r"^#expect_binders (\S+)", text, re.M))
+
+
 def strip_comments_keep_strings(text):
     text = re.sub(r"/-.*?-/", "", text, flags=re.S)
     return re.sub(r"--[^\n]*", "", text)
@@ -227,8 +233,7 @@ def main():
                   "(JoltConstraints/Audit/Statements.lean)")
         for name in sorted(audited - registered):
             error(f"`{label} {name}` in #audit_statements is not a `{key}` in assumptions.toml")
-    headlines = {item.split(" (")[0] for item in expected
-                 if not item.startswith(("Rv64ProgramImage ", "WholeRun.BlockConforms "))}
+    headlines = binder_theorems()
     if set(roots.get("headline", [])) != headlines:
         error(f"the `headline` lines of #audit_statements {sorted(roots.get('headline', []))} "
               f"differ from the theorems Premises.lean lists {sorted(headlines)}")
