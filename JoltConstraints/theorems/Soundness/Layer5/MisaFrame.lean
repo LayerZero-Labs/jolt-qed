@@ -124,7 +124,10 @@ theorem advance_pc_misa (address : BitVec 64) (compressed : Bool) (state : SailJ
       state.sail.regs.get? Register.misa := by
   simp [advance_pc, Std.ExtDHashMap.get?_insert]
 
-private theorem initial_state_misa {Source : Type}
+/-- Jolt's initial state holds `misa = 0x800000008014312f`, whose C bit is set.
+For example, a guest that starts with a compressed instruction can run it.
+See jolt/tracer/src/emulator/cpu.rs (`Cpu::new`) at ff6fc6568. -/
+theorem initial_state_misa {Source : Type}
     (joltInstance : JoltInstance Source) (inputs : JoltPrivateInputs) (state : SailJoltState)
     (initialized : joltInstance.initial_state inputs = some state) :
     state.sail.regs.get? Register.misa = some 0x800000008014312f := by

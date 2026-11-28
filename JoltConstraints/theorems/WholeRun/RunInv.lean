@@ -257,15 +257,23 @@ structure RunInv (program : Rv64ProgramImage SourceInstruction) (jt : SailJoltSt
   system : SystemInv jt
   heap_no_wrap : jt.jolt_device.memory_layout.heap_end.toNat ≤ 2 ^ 64 - 8
 
+/-- Jolt's initial state meets the run invariants.
+For example, the heap bound holds because the instance's layout is one that
+`MemoryLayout.new` admits (`new_heap_end_le`). -/
+theorem RunInv.ofInitialized {joltInstance : JoltInstance SourceInstruction}
+    {privateInputs : JoltPrivateInputs} {init : SailJoltState}
+    (built : joltInstance.initial_state privateInputs = some init) :
+    RunInv joltInstance.program init :=
+  ⟨SystemInv.ofInitialized built,
+    new_heap_end_le _ _ (initial_state_device joltInstance privateInputs init built).1⟩
+
 /-- An honest trace begins with the run invariants.
 For example, the heap bound holds because the instance's layout is one that
 `MemoryLayout.new` admits (`new_heap_end_le`). -/
 theorem RunInv.initial {joltInstance : JoltInstance SourceInstruction}
     {privateInputs : JoltPrivateInputs} (trace : HonestTrace joltInstance privateInputs) :
     RunInv joltInstance.program trace.initialState :=
-  ⟨SystemInv.initialState trace,
-    new_heap_end_le _ _ (initial_state_device joltInstance privateInputs trace.initialState
-      trace.initialized).1⟩
+  RunInv.ofInitialized trace.initialized
 
 /-- Running a block keeps the memory layout: no Jolt row and no `advance_pc` changes
 it. For example, a store to the output region changes `outputs` and `panic` only. -/

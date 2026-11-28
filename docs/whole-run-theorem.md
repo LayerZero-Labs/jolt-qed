@@ -1,8 +1,8 @@
 # What the whole-run theorems prove
 
-This page states what jolt-qed's two whole-run theorems prove, what they assume, and what they do not say.
-Read it before citing either theorem.
-[`riscv-alignment.md`](riscv-alignment.md) gives the reasoning behind each decision, and `JoltConstraints/theorems/WholeRun/Top.lean` holds the theorems and their proofs.
+This page states what jolt-qed's whole-run theorems prove, what they assume, and what they do not say.
+Read it before citing any of them.
+[`riscv-alignment.md`](riscv-alignment.md) gives the reasoning behind each decision. `JoltConstraints/theorems/WholeRun/Top.lean` holds the two soundness-side theorems and their proofs, and `JoltConstraints/theorems/WholeRun/SailCompleteness.lean` holds the converse, described in [The converse: `sail_completeness`](#the-converse-sail_completeness).
 
 In one sentence: if Jolt's tracer runs a program, then the Sail RISC-V model, started from the matching state, runs the same program up to its first explicit halt, one `try_step` per source instruction, and ends in a matching state with the same outputs and a halt kind that fixes the panic flag.
 The claim holds under the premises listed below, and the most important limits are in [What the theorems do not say](#what-the-theorems-do-not-say).
@@ -163,10 +163,103 @@ That is sufficient but not required: a proof may also use what the theorem says 
 Since no deviation premise remains, `BlockConforms` asks only that every block of the halt prefix runs a RISC-V instruction.
 Every scope premise that the proof comes to cover leaves `BlockConforms`, and with it this argument.
 
+## The converse: `sail_completeness`
+
+```lean
+theorem JoltInstance.sail_completeness {F : Type} [Field F]
+    (joltInstance : JoltInstance SourceInstruction)
+    (privateInputs : JoltPrivateInputs) {init : SailJoltState}
+    (initialized : joltInstance.initial_state privateInputs = some init)
+    (accepted : joltInstance.bytecode.isSome) (valid : joltInstance.validate_inputs = true)
+    (ramBounds : ∃ minimum maximum,
+      joltInstance.verifier_ram_bounds = some (minimum, maximum) ∧ minimum ≤ maximum)
+    (setupSized : joltInstance.max_padded_trace_length.toNat ≤ 2 ^ 63)
+    {elf : ElfSections} (hdecoded : joltInstance.program.DecodedFrom elf)
+    (run : Nat → SailState) (n : Nat) (start : run 0 = sailInit init)
+    (steps : ∀ k < n, ∃ v, try_step 0 false (run k) = .ok v (run (k + 1)))
+    (kind : JoltHaltKind) (stops : SailHalted joltInstance.program (run n) kind)
+    (fits : ∃ padded,
+      ProverConfig.checkedTraceLength (sailRowCount joltInstance.program run (n + 1)) =
+        some padded ∧ padded ≤ joltInstance.max_padded_trace_length.toNat)
+    (follows : JoltFollows joltInstance.program
+      init.jolt_device.memory_layout.get_lowest_address.toNat run n)
+    (claimsOutputs : trimTrailingZeros (init.jolt_device.outputsOf (run n).mem) =
+      trimTrailingZeros joltInstance.outputs)
+    (claimsPanic : joltInstance.panic = (kind == JoltHaltKind.panic)) :
+    ∃ (trace : HonestTrace joltInstance privateInputs) (config : ProverConfig)
+      (proverAccepts : trace.prover_config joltInstance = some config),
+      trace.initialState = init ∧
+      trace.rows.size = sailRowCount joltInstance.program run (n + 1) ∧
+      trace.matches_outputs joltInstance ∧ trace.SpoilAssertsPass ∧
+      JoltConstraints.AllConstraints joltInstance
+        (JoltConstraints.adviceBlockWords trace.initialState.jolt_device.memory_layout
+          (TraceWitness.initialRamWord trace))
+        (HonestTrace.honestWitness (F := F) (trace.witness_params config proverAccepts) trace)
+```
+
+`#print axioms` lists only `propext`, `Classical.choice` and `Quot.sound`.
+
+### What it says
+
+Start Sail from `sailInit` of Jolt's initial state `init` and let it take `n` successful `try_step`s, through the states `run 0, ..., run n`, to an explicit halt of kind `kind`: Sail's PC at `run n` is the address of the program's `jolt.success` row or of an EBREAK row (`SailHalted`).
+If Jolt follows each of the `n` steps, the run fits the instance's maximum trace length and the instance claims the run's outputs and panic flag, then:
+
+- Jolt's tracer has an honest trace from `init`, with the same private inputs, and the trace has one row for each Jolt row of the run's source instructions, the halt row included (`sailRowCount`);
+- the trace has the instance's outputs and panic flag (`matches_outputs`), and its spoil asserts pass;
+- the prover's sizing succeeds on the trace (`derive_from_dimensions`, `Trace.prover_config`);
+- the witness that the prover builds from the trace at those sizes satisfies `AllConstraints`, with the untrusted-advice block of the initial RAM as the committed advice, as in `JoltInstance.completeness`.
+
+Every VirtualAdvice row of the trace records the honest tracer's advice (`HonestTrace.advice_from_honest_tracer`), because Jolt runs each block with that advice (`Block.Runs`).
+
+For example, a guest that writes the sum of its input to the output region and ends in `jolt.success` has a Sail run that stops at the `jolt.success` row, and Jolt's witness for that run satisfies `AllConstraints`.
+
+### How termination is stated
+
+The run ends at an explicit halt, as Jolt's runs do, and the statement uses the same vocabulary as `sail_soundness`.
+`stops` says that Sail is about to execute the halt (`SailHalted`), and Sail does not execute it: the Sail model has no `jolt.success` instruction, and it reads EBREAK as entering debug mode.
+Jolt runs the halt row itself (`Block.halt_runs` in `WholeRun/Halt.lean`), which always retires, and the panic flag of the final Jolt state is the halt kind's (`Block.halt_post`).
+`claimsPanic` therefore asks `joltInstance.panic = (kind == .panic)`, as the conclusion of `sail_soundness` gives it.
+No premise says that the run does not halt earlier: every step before `run n` is a RISC-V instruction other than EBREAK (`JoltStep.not_ebreak`), and no row of such an instruction is a halt (`riscv_rows_noHalt`).
+
+### Its premises
+
+| Premise | Class | Meaning |
+| --- | --- | --- |
+| `initialized` | the run's start | `init` is the state Jolt's tracer starts from for `privateInputs`. |
+| `accepted`, `valid` | instance | Jolt's preprocessing builds the bytecode, and the verifier's input checks pass. `HonestTrace` carries both facts. |
+| `ramBounds` | instance | The verifier's RAM size bounds exist and are ordered. The prover's sizing needs them to bound the program image's end. |
+| `setupSized` | instance | The maximum padded trace length is at most `2^63`, as for `JoltInstance.completeness`. |
+| `hdecoded` | platform | `DecodedFrom`, as for `sail_soundness`. |
+| `start`, `steps`, `stops` | the run | A Sail run from `sailInit init` to an explicit halt. |
+| `fits` | the run | The run's Jolt row count, padded as `derive_from_dimensions` pads it, is at most the maximum padded trace length. |
+| `follows` | Jolt follows the run | See below. |
+| `claimsOutputs`, `claimsPanic` | the claim | The instance claims the run's output bytes, trailing zeros dropped, and the halt kind's panic flag. |
+
+`JoltFollows program lowest run n` asks, at each step `k < n` and from every Jolt state `jt` related to `run k` (`RunRel`) whose embedded `misa` has the C bit set (`MisaC`), for a block `b` that meets `JoltStep`:
+
+- `pre`: the block starts at `jt`;
+- `runs`: Jolt's tracer runs the block (`Block.Runs`), that is, its rows retire with the honest tracer's advice;
+- `accesses`: every RAM address its rows record is 0 or at least the layout's lowest address `lowest` (`Block.AccessesInMap`). Jolt's prover refuses a trace with an address below the lowest one (`checked_remap_address`);
+- `conforms` and `not_ebreak`: the block's source is a RISC-V instruction other than EBREAK, the same conditions as `BlockConforms` in `sail_soundness`.
+
+The proof turns each step into a block: `BlockConforms.simulates` gives a Sail step from a related state to a related state. Because `try_step` is a function, the block lands in a state related to `run (k + 1)` (`JoltStep.lands`).
+`JoltFollows` covers Jolt's tracer not faulting where Sail does not.
+Jolt's tracer rejects accesses below `RAM_START_ADDRESS` outside the mapped I/O regions and stores that change a protected word, and Sail performs both. On such a run `JoltFollows` fails, and the theorem says nothing.
+
+Compared with the earlier converse on the inline branch (jolt-qed#68), the statement drops `CompletenessAssumptions`, `HeapNoWrap` (now `new_heap_end_le`), `RowsAligned` (now `DecodedFrom.rowsAligned`), the inline calls and their advice words, and the stable self-jump termination (`SailStalls`, `SailAtJump`, `runsUntilStop`), which Jolt at `ff6fc6568` replaced with explicit halts.
+
+### What it does not say
+
+- **It does not say that Jolt follows Sail.** `JoltFollows` is a premise. Proving it for a program needs the block-level converse of `BlockConforms.simulates` (that Jolt's rows run from every related state), which jolt-qed does not prove yet, together with the tracer's address and store checks on that program's runs.
+- **It does not cover Jolt's own instructions** before the halt, the inline opcodes or the advice tape: every block before the halt runs a RISC-V instruction. A program that calls an inline is outside it.
+- **It says nothing about Jolt's verifier**, for the same reason as the other theorems: `AllConstraints` is the modelled constraint system, not Jolt's sumcheck-based verifier.
+- **It does not say that the prover finishes.** The prover's sizing succeeds, but Jolt's prover can still refuse the trace in stage 0 when an advice grid is wider than the main commitment grid, as noted for `sail_soundness`.
+- **It compares outputs only up to trailing zero bytes**, as `matches_outputs` does.
+
 ## What the theorems do not say
 
 - **They do not say anything about Jolt's verifier.** `AllConstraints` checks every constraint equation directly on the whole witness. Jolt's verifier instead runs sumchecks, reductions and a polynomial commitment scheme, which jolt-qed has not verified (see the [README](../README.md)). "Accepted" in `sail_soundness` means "has a witness that satisfies the modelled constraints".
-- **They are one-directional.** Every honest Jolt run up to its first explicit halt is reproduced by Sail. The converse is not claimed: a Sail run need not correspond to a Jolt run, and the theorems say nothing about programs whose runs Jolt's tracer aborts.
+- **`sail_reproduces` and `sail_soundness` are one-directional.** Every honest Jolt run up to its first explicit halt is reproduced by Sail. The converse is `sail_completeness`, and it holds only for Sail runs that Jolt follows (`JoltFollows`): the theorems say nothing about programs whose runs Jolt's tracer aborts.
 - **They stop at the first explicit halt.** Jolt ends a run at a `jolt.success` row (success) or at EBREAK (panic). The RISC-V reading of EBREAK as a halt is entering debug mode, which the Sail model does not implement, and `jolt.success` is one of Jolt's own instructions, which Sail does not have. The theorems stop in front of the first halt row without executing it ([`riscv-alignment.md`](riscv-alignment.md) section 4). They say nothing about later instructions.
 - **They do not cover Jolt's own instructions**, the inline opcodes `0x0B` and `0x2B`, or the advice tape (see the scope premise above).
 - **They describe particular Jolt revisions.** The halt rows, the shared memory and the constraints follow a16z/jolt `ff6fc6568`. The ELF loader (`decode_elf`, in `JoltConstraints/theorems/WholeRun/Elf.lean`) follows `ff6fc6568` too. The system expansions other than EBREAK and the compressed decoder (`joltUncompress`) still transcribe `c336a6da7`, the head of a16z/jolt#2384; #2383 and #2384 have since merged into Jolt `main`, and `crates/jolt-riscv/src/uncompress.rs` is the same at both commits.

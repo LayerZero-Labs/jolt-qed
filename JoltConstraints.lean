@@ -120,6 +120,8 @@ import JoltConstraints.theorems.WholeRun.ElfRegression
 import JoltConstraints.theorems.WholeRun.Halt
 import JoltConstraints.theorems.WholeRun.CodeInv
 import JoltConstraints.theorems.WholeRun.Top
+import JoltConstraints.theorems.WholeRun.TraceOfBlocks
+import JoltConstraints.theorems.WholeRun.SailCompleteness
 
 import JoltConstraints.ConstraintGen.Equiv
 import JoltConstraints.Audit.Premises
