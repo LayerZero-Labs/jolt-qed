@@ -61,7 +61,7 @@ theorem jump_trace_nextPC {joltInstance : JoltInstance SourceInstruction} {priva
       some (trace.bytecode[trace.rows[n].rowIndex].address +
         BitVec.ofNat 64 (sourceLength trace.bytecode trace.rows[n].rowIndex)) := by
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | _ n ih =>
     cases n with
     | zero =>
       have hstart := trace.startsAtInitial hn
