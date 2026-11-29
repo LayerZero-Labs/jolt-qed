@@ -147,7 +147,7 @@ theorem register42_registersVal_preState
     ((JoltISA.sourceValue (register42_srcOfAddress register)
       (trace.rows[n]'hn).preState).toNat : F) := by
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | _ n ih =>
       cases n with
       | zero =>
           have hstart := trace.startsAtInitial hn
