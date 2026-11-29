@@ -452,7 +452,7 @@ fingerprint d195363a4452dae5 JoltISA.Mmu.load?
 fingerprint f9533dddbf9a1644 JoltISA.Mmu.load_doubleword
 fingerprint f965f2beb2534b59 JoltISA.Mmu.load_raw?
 fingerprint f6196c54e0acd135 JoltISA.Mmu.protected_byte
-fingerprint 97d8abfc5eec324f JoltISA.Mmu.protected_store_ok
+fingerprint b741c8bd7d06a453 JoltISA.Mmu.protected_store_ok
 fingerprint 14805c5908fbb2f7 JoltISA.Mmu.ram_backing_end
 fingerprint 1b78be58f60a16b2 JoltISA.Mmu.ram_byte
 fingerprint 415509f3e0e2f8ec JoltISA.Mmu.ram_doubleword
@@ -495,13 +495,13 @@ fingerprint 320462dfb53c16a0 JoltISA.amoswapdProgramAuto
 fingerprint e1bf56b4500484c3 JoltISA.amoswapwProgramAuto
 fingerprint 9ddd110be5d894ad JoltISA.amoxordProgramAuto
 fingerprint 0c593cca15d750c9 JoltISA.amoxorwProgramAuto
-fingerprint beb00b7c6f010329 JoltISA.branchDecisionPure
+fingerprint a73913f1ddae6c9d JoltISA.branchDecisionPure
 fingerprint 42d0373eae484336 JoltISA.checkedCodeRegion
-fingerprint 3a5152e5d1dfa1f8 JoltISA.codeRegionAt
+fingerprint 55ad04bb573248e2 JoltISA.codeRegionAt
 fingerprint e54e77c3166f0f2e JoltISA.codeRegionOf
 fingerprint 80ef02d9a3f53d52 JoltISA.csrBitUpdateProgram
-fingerprint 03f15c0a154eb18e JoltISA.csrImmediateBitUpdateProgram
-fingerprint 1d433e6ff3996ef0 JoltISA.csrImmediateMask
+fingerprint 9fb4316a7285168b JoltISA.csrImmediateBitUpdateProgram
+fingerprint b601f2b4dbed4c0d JoltISA.csrImmediateMask
 fingerprint 3d93a41cde30e670 JoltISA.csrReadInto
 fingerprint 707cb32e0310994d JoltISA.csrSwapWrite
 fingerprint e487e91ffe49c8f0 JoltISA.csrrcProgram
@@ -509,7 +509,7 @@ fingerprint 1f081c7d18e5a619 JoltISA.csrrciProgram
 fingerprint e0bcc5d5714b88f1 JoltISA.csrrsProgram
 fingerprint bff23d9fa59b9fd7 JoltISA.csrrsiProgram
 fingerprint 4d255ce8e17fd6cb JoltISA.csrrwProgram
-fingerprint d35c53c255274ea3 JoltISA.csrrwiProgram
+fingerprint 5be5b2cdeae6b66b JoltISA.csrrwiProgram
 fingerprint be8829704f347df2 JoltISA.divProgramAuto
 fingerprint b37f90541e1b0420 JoltISA.divuProgramAuto
 fingerprint 9126d16aace029c6 JoltISA.divuwProgramAuto
@@ -599,7 +599,7 @@ fingerprint 9f2d1915f805785f JoltISA.writeDst
 fingerprint 82d04651a02cddbb JoltInstance
 fingerprint 96870fa52d635144 JoltInstance.InLanguage
 fingerprint f5225139defedc5b JoltInstance.RamRegionFits
-fingerprint 846aa3fa461fb4ce JoltInstance.bytecode
+fingerprint d895a2416e215aa3 JoltInstance.bytecode
 fingerprint 99ccd1c20e21de39 JoltInstance.completeness
 fingerprint cfd9d9341a7c9097 JoltInstance.completeness_someWitness
 fingerprint d2a81868d78c24e6 JoltInstance.initial_state
@@ -611,17 +611,17 @@ fingerprint 093b6a70d53010e6 JoltInstance.ram_size_in_bounds
 fingerprint 98acc0d4c5599751 JoltInstance.sail_completeness
 fingerprint 2f6f6df4326cb3ca JoltInstance.sail_soundness
 fingerprint f34cd7d0b356c5d7 JoltInstance.soundness
-fingerprint 64b129d2ccc27442 JoltInstance.validate_inputs
+fingerprint 0acd3e3a84113cf2 JoltInstance.validate_inputs
 fingerprint 6cdfbf8e504ab90b JoltInstance.verifier_ram_bounds
 fingerprint 4008e874e4d73954 JoltInstructionRow
 fingerprint 85b60feb48439415 JoltInstructionRow.starts_source
-fingerprint e197383315215b40 JoltMetadata.circuitFlag
+fingerprint 57f370ee29102564 JoltMetadata.circuitFlag
 fingerprint df1fefb95c917e9d JoltMetadata.hasCombinedLookupOperands
 fingerprint 64e8e957f73bc937 JoltMetadata.immediate
 fingerprint b5656b7c8d44ff42 JoltMetadata.instructionFlag
 fingerprint c5dffb0ae1e77d54 JoltMetadata.instructionRafFlag
 fingerprint dd59f7d6bf3b9bd0 JoltMetadata.lookupTable
-fingerprint 470965882406853d JoltMetadata.lookupTableFlag
+fingerprint f0fba2ace50514a9 JoltMetadata.lookupTableFlag
 fingerprint fa534ef5fc9ac785 JoltMetadata.opcodeFlag
 fingerprint c50b2e8a3a417cbb JoltMonad
 fingerprint fbfd18ad19f363b5 JoltPrivateInputs
@@ -660,7 +660,7 @@ fingerprint 0d7bb8aa42ccacc5 Rv64ProgramImage.DecodedFrom.nextPCNoWrap
 fingerprint 51ae86b6817c11be Rv64ProgramImage.DecodedFrom.programEndGeRamStart
 fingerprint 2be898386a724e08 Rv64ProgramImage.ImageNonempty
 fingerprint 3e9f35c55f84593b Rv64ProgramImage.NextPCNoWrap
-fingerprint 3ba04a035f444958 Rv64ProgramImage.instructionAt
+fingerprint 6dc19d4b8c0515b9 Rv64ProgramImage.instructionAt
 fingerprint 20eec48d540df9e3 Rv64ProgramImage.program_size
 fingerprint 16edc040423d1134 SailJoltState
 fingerprint 53652ba416ebae19 SailState
@@ -673,7 +673,7 @@ fingerprint befa5ddb58959cfd SourceInstructionRow
 fingerprint b2abb398c9fbd2b6 Step.StepInvariant
 fingerprint b88e9d81455e049e Step.setReg
 fingerprint 8bba91dfc400da07 System.reservationWidth
-fingerprint 0404e7eb5c14cb88 System.systemProject
+fingerprint 5d7c038cfd833e45 System.systemProject
 fingerprint 661027df3f5837ae Trace
 fingerprint d4ef9e269e9ad96e Trace.SpoilAssertsPass
 fingerprint e4bb911921aea649 Trace.execution_dimensions
@@ -771,7 +771,7 @@ fingerprint 375a6f2e8dc24355 WholeRun.MappingSymbol
 fingerprint 89edf4f321aa3464 WholeRun.MappingSymbol.ctorIdx
 fingerprint 8a01b7f8aa6bc127 WholeRun.MisaC
 fingerprint b17baf33b5c90b02 WholeRun.NextIsHalt
-fingerprint 32fcb6015b07c589 WholeRun.Related
+fingerprint 0714301291bdd500 WholeRun.Related
 fingerprint b06ce22c7310c005 WholeRun.RowFromParcel
 fingerprint dadf00f5518b7e8d WholeRun.RunInv
 fingerprint 5aff25ae0520a796 WholeRun.RunRel
@@ -794,7 +794,7 @@ fingerprint c3cfbe86c13fda84 WholeRun.patchAdvice
 fingerprint 23589c4b6b01735d WholeRun.platformPma
 fingerprint 9fd6ee77f32483df WholeRun.ramRegion
 fingerprint 00271c152c1f2b53 WholeRun.rangeBytes
-fingerprint 26642dda90b079f9 WholeRun.rowAt
+fingerprint 473cde9de40c3936 WholeRun.rowAt
 fingerprint ca15f20312b31d28 WholeRun.rowCountAt
 fingerprint 68432efd28101fad WholeRun.sailInit
 fingerprint 589bce4e9a7d420e WholeRun.sailRegs
@@ -816,12 +816,12 @@ fingerprint 580d05d30a79a626 advance_pc
 fingerprint 43dab136a4bc3712 adviceStepsBeforeStepN
 fingerprint 041cc9ec441d71cb bv_abs
 fingerprint fe10b3f016783dd0 bytecode_address_ok
-fingerprint 3ffc0e23c37b119f bytecode_source_extents
+fingerprint de6cc9b0bba070d7 bytecode_source_extents
 fingerprint ae549925ed1df31d ctz
 fingerprint f576c66eb08106eb divw_advice_value
 fingerprint b69df07648bc48e0 expand_instruction
 fingerprint 3da2498542f97cbd expand_program
-fingerprint 2495bcc094565d9f get_first_pc
+fingerprint cc5408e6c7ca59b6 get_first_pc
 fingerprint e183d0600649042c honestTracerAdviceAtStepN
 fingerprint 8100dad4d37c8c9a init_state
 fingerprint 619a35078e554954 initialRam
@@ -884,7 +884,7 @@ fingerprint a1f918943f4fdc75 jolt_xor_value
 fingerprint b9ae28ef209dabf7 liftSail
 fingerprint 1d053aa573a2d035 min_bytecode_address
 fingerprint e78b18b40e4c5097 new_heap_end_le
-fingerprint b825dca67b200960 pc_map_ok
+fingerprint 34d9e1dcec481f60 pc_map_ok
 fingerprint 8e90352a43010649 preprocess
 fingerprint 8b6c8ac457868c54 program_image_len_words
 fingerprint b0edda3fbaec338c ramPmaRegion
@@ -899,7 +899,7 @@ fingerprint c1cced456a51776c stamp_sequence
 fingerprint 7ab7381186becc87 startOfExpansionContainingStepN
 fingerprint b8e5aa562f61fd8b stepNOfTraceIsAdvice
 fingerprint 5b80b8874de1084b stepNOfTraceIsStartOfNewExpansion
-fingerprint d62f3d9d571cbfdd trimTrailingZeros
+fingerprint dd925b1251ec4a7b trimTrailingZeros
 fingerprint 9b15d11c234592cd valid_run
 fingerprint 895f61c5d680b2e4 writeVReg
 "#
