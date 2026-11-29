@@ -22,7 +22,6 @@ the bytecode sequence to a concrete spliced dword.
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 set_option linter.unnecessarySeqFocus false
-set_option mvcgen.warning false
 
 open Sail Sail.ConcurrencyInterfaceV1 Sail.ConcurrencyInterfaceV1.PreSail LeanRV64D LeanRV64D.Functions
 
