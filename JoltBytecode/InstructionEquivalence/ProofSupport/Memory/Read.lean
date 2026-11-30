@@ -14,7 +14,6 @@ Jolt read paths to direct hashmap reads from `SailState.mem`.
 
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
-set_option mvcgen.warning false
 
 open Sail Sail.ConcurrencyInterfaceV1 Sail.ConcurrencyInterfaceV1.PreSail LeanRV64D LeanRV64D.Functions
 open Std.Do

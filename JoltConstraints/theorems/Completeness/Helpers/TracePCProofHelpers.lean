@@ -310,7 +310,7 @@ theorem lookup_trace_PC {joltInstance : JoltInstance SourceInstruction} {private
     trace.rows[n].preState.sail.regs.get? Register.PC =
       some trace.bytecode[trace.rows[n].rowIndex].address := by
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | _ n ih =>
     cases n with
     | zero =>
       rw [trace.startsAtInitial hn]
