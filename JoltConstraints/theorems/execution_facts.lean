@@ -588,7 +588,7 @@ theorem init_state_register (entryAddress : BitVec 64) (ram : Array (BitVec 8))
     (device : JoltDevice) (adviceTape : JoltAdviceTape) (hostIO : JoltHostIOConfig)
     (register : Register) :
     (init_state entryAddress ram device adviceTape hostIO).sail.regs.get? register =
-      some (initialRegisterValue entryAddress ram.size register) := by
+      some (initialRegisterValue entryAddress ram.size device.memory_layout register) := by
   unfold init_state
   dsimp only
   rw [fold_insert_get, ite_eq_left (Finset.mem_toList.mpr (Finset.mem_univ register))]

@@ -47,18 +47,40 @@ def ramPmaRegion (ramSize : Nat) : PMA_Region :=
     include_in_device_tree := false }
 
 /-
-Jolt initialises its register file according to this rule. 
+This tells Sail taht this region is the IO region, with the following attributes.
+-/
+def ioPmaRegion (layout : MemoryLayout) : PMA_Region :=
+  { base := layout.get_lowest_address
+    size := BitVec.ofNat 64 (JoltISA.RAM_START_ADDRESS - layout.get_lowest_address.toNat)
+    attributes :=
+      { cacheable := false
+        coherent := true
+        executable := false
+        readable := true
+        writable := true
+        read_idempotent := true
+        write_idempotent := true
+        misaligned_fault := .AlignmentFault
+        atomic_support := .AMOArithmetic
+        reservability := .RsrvNone
+        supports_cbo_zero := false
+        supports_pte_read := false
+        supports_pte_write := false }
+    include_in_device_tree := false }
+
+/-
+Jolt initialises its register file according to this rule.
 See : jolt/tracer/src/emulator/cpu.rs:463-495 (Cpu::new)
       jolt/tracer/src/emulator/mod.rs:359 (setup_program sets the PC to the ELF entry)
 -/
-def initialRegisterValue (entryAddress : BitVec 64) (ramSize : Nat)
+def initialRegisterValue (entryAddress : BitVec 64) (ramSize : Nat) (layout : MemoryLayout)
     (register : Register) : RegisterType register :=
   match register with
   | .PC | .nextPC => entryAddress
   | .misa => 0x800000008014312f
   | .cur_privilege => .Machine
   | .hart_state => .HART_ACTIVE ()
-  | .pma_regions => [ramPmaRegion ramSize]
+  | .pma_regions => [ioPmaRegion layout, ramPmaRegion ramSize]
   | register => by cases register <;> exact default
 
 /-
@@ -78,7 +100,7 @@ noncomputable def init_state
   -- So we need to set them to zero explicitly.
   let registers : Std.ExtDHashMap Register RegisterType :=
     (Finset.univ.toList : List Register).foldl
-      (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size r))
+      (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size io.memory_layout r))
       {}
 
   -- The bootstrap map contains the program/RAM bytes.
