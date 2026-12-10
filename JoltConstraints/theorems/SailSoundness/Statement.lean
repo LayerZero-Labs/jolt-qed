@@ -141,7 +141,7 @@ theorem JoltInstance.sail_soundness
     (privateInputs : JoltPrivateInputs)
     (witness : WitnessType F params)
     (satisfied : JoltConstraints.AllConstraints x privateInputs witness)
-    ----
+    ---- These are needed for SAIL soundness
     (hprogram : x.RiscvAndSuccessOnly)
     (hdecode : x.SailDecodesProgram) :
     x.InSailLanguage :=
