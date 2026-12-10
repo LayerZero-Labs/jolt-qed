@@ -1,6 +1,6 @@
 ---
 title: Jolt model in Lean, open issues
-updated: 2026-11-27
+updated: 2026-12-07
 rust: 504dd78a2e99b1e2e641ab523e9258a45f086350
 lean_head: 85652fdb
 ---
@@ -75,7 +75,8 @@ A valid proof ends at an explicit success or panic halt row.
 Row 21 binds the public panic claim to that kind.
 `Layer7/Stopping` now checks this argument for either claim, without termination or panic memory words.
 The three flag-word restriction fields and their definition modules have been removed.
-The full `lake build JoltConstraints` at `3ff14b2`, recorded at the top of this file, includes the whole-run simulation and the soundness assembly for both claims.
+The soundness assembly covers both claims.
+The whole-run layer, which relates Jolt's run to Sail's, is not yet in this tree.
 
 ## Assumptions
 
@@ -141,7 +142,7 @@ Do not weaken a main statement to close a gap.
 These are source debt, not permission to add such tactics or raise limits during repair.
 - The obsolete `DeviceMemoryObstruction.lean` and its root import are deleted during the re-pin.
   This removes its two pre-existing executable kernel-decision commands; the harness regex also matches those deleted diff lines, as recorded in the re-pin report.
-- No raised limits remain in `JoltBytecode/` or `JoltConstraints/` (2026-11-09); the generated model's remaining declaration-local limits are listed in `docs/riscv-alignment.md` section 8.
+- No raised limits remain in `JoltBytecode/` or `JoltConstraints/` (2026-11-09); the generated model's remaining declaration-local limits are listed in `reports/2026-11-24-pr71-trusted-model-changes.md`.
 - No executable `bv_decide` use remains in `JoltBytecode/` or `JoltConstraints/`; the only textual match is a comment in `theorems/Soundness/Layer4/Interleave.lean:19`.
 
 ### Constraints migration (2026-11-03)
@@ -175,13 +176,10 @@ Step 5 restates `JoltInstance.completeness` at Jolt's own sizes and adapts every
   Trusted advice has the same gap, because Lean also models its contents as bytes.
   The 2026-10-29 report (finding 1) suggested that LD followed by MULHU could turn such a word into a false claim. The constraints block that attack at `ff6fc6568`: LD carries `RightOperandIsRdWriteValue` (`crates/jolt-riscv/src/instructions/i/ld.rs:1-8`). Constraint (11) therefore makes the loaded value the right lookup operand, and constraint (41) bounds that operand below `2^64` through the instruction read-RAF.
   Closing the gap still needs either a proof that no satisfying witness reads an out-of-range advice word, or a model of advice words as field elements, which changes a core definition and waits for Ari.
-- **HostIO END marker (resolved by the re-pin).** At `ff6fc6568` Jolt's tracer reads the label for both cycle-marker events and ignores a rejected read; the total host-call model (`JoltISA.execHostIOWith`) does the same, so finding 2 of the 2026-10-29 report no longer applies.
 - **Host allocation.** The model assumes every host allocation succeeds. In Jolt's tracer at `ff6fc6568`, `read_host_bytes` returns `HostReadError::Allocation` when `try_reserve` fails (`tracer/src/emulator/host_io.rs:72-75`), and `handle_advice_write` then logs the error and appends nothing (`tracer/src/emulator/cpu.rs:1185-1196`). The model appends the bytes to the advice tape. Host out-of-memory aborts, for example in memory-access bookkeeping or the tracing subscriber, are not modelled as guest outcomes (Quang Dao's host-call report in PR #73).
 - **ELF sections and `tohost`.** Lean's initial RAM (`initialRam`, `program.lean`) zero-fills the RAM region and writes preprocessing's `memory_init`, which `decode_elf` fills from every section at or above `RAM_START_ADDRESS` (`crates/jolt-program/src/image/elf.rs:84-133`). Jolt's tracer differs in two ways (`setup_program`, `tracer/src/emulator/mod.rs:270-340`). The model cannot state either difference, because it records no section type, file offset or symbol (2026-10-29 report, findings 3 and 4).
   - **Section types and offsets.** The tracer loads only sections of type `SHT_PROGBITS`, `SHT_INIT_ARRAY`, `SHT_FINI_ARRAY` and `SHT_PREINIT_ARRAY` (1, 14, 15 and 16), and only when the section starts at or above `RAM_START_ADDRESS` and has a nonzero file offset and size. Any other section that `decode_elf` loads stays zero in the tracer.
   - **`tohost` cap.** When the ELF has a nonzero `tohost` symbol (`tohost_address`, `mod.rs:51-56`), the tracer treats it as a riscv-tests ELF and caps its RAM backing at the smaller of the layout's RAM size and `TEST_MEMORY_CAPACITY` (`DEFAULT_HEAP_SIZE`, `mod.rs:1`). Accesses past that cap fault in the tracer, while the model keeps the full layout.
-- **Termination word (resolved by the re-pin).** The old verifier/model gap described in finding 5 of the 2026-10-29 report disappears with the removed memory word.
-  The new halt lane checks the public claim instead, and the soundness proof uses it for both claims (`Layer7/Stopping`).
 - **Images Jolt never produces.** `Rv64ProgramImage` carries decoded instructions without a decoder certificate.
   It admits ANDN as a source instruction, odd branch and jump offsets, a quotient field on divisions, and instruction lists not tied to the text bytes.
   These only add instances to the theorems.
@@ -198,13 +196,15 @@ Step 5 restates `JoltInstance.completeness` at Jolt's own sizes and adapts every
   With the `akita` feature, pinned Jolt pads every trace to at least 4096 rows (`crates/jolt-verifier/src/config.rs:93-103`) and keeps 4/16-bit one-hot chunks at every trace length (`one_hot_config`, `crates/jolt-prover/src/config.rs:207-208`), where the base build switches to 8/32-bit chunks from `log_T = 25`.
   Completeness at Akita's own sizes is therefore not proved.
 - **Expansions.** `SourceInstruction.expand` uses the bytecode project's programs.
-  On 2026-10-29 every source kind's rows were compared with Jolt's expander at `5def437f` and match (2026-10-29 report).
-  The header of `JoltBytecode/JoltISA/ExpansionsAutomated.lean` says it is generated by `jolt-lean-gen`, but the generator at the pin cannot produce it; the local generator patches are in `methods/model_update/`.
+  `JoltBytecode/JoltISA/ExpansionsAutomated.lean` is generated by `jolt-lean-gen` from Jolt's expander at `504dd78a2`, with the generator extended to ECALL, EBREAK, MRET, CSRRW, CSRRS and CSRRC.
+  That extension is not yet in Jolt, so `jolt-lean-gen` at the pin cannot reproduce the file.
+  CSRRWI, CSRRSI and CSRRCI are written by hand in `JoltBytecode/JoltISA/ExpansionsHandwritten.lean` and marked FIXME.
+  Jolt computes a mask from their 5-bit immediate before it emits rows, so the generator cannot sample them.
   The LR/SC expansions are proved against Sail by `equivalenceStatement_holds` (`JoltBytecode/RiscvInstruction.lean`).
 - **LR/SC reservations.** Jolt's native `SCW::exec` and `SCD::exec` consult `cpu.reservation_covers`, but the tracer does not use them at `ff6fc6568`: `SCW::trace` and `SCD::trace` run the expanded sequence, and untraced execution (`Instruction::execute`, `tracer/src/instruction/mod.rs:714-741`) dispatches to `trace(cpu, None)`.
   The expansions and this model both compute success from virtual registers 32 and 33. No correspondence with the native reservation remains to be proved.
 - **Floating-point axioms.** `LeanRV64D/RiscvExtras.lean`, the Sail model's handwritten platform file, declares 67 floating-point primitives (for example `riscv_f16Add`) as Lean `axiom`s.
-  They lie outside the headline closures: F and D are off in Jolt's hart, their instruction modules are not generated (`docs/riscv-alignment.md` section 8), and `#print axioms` for the soundness and completeness theorems lists none of them.
+  They lie outside the headline closures: F and D are off in Jolt's hart, their instruction modules are not generated (`sail-import/PROVENANCE.toml`, `[modules]`), and `#print axioms` for the soundness and completeness theorems lists none of them.
 - **To do.** Fix comments that cite an unpinned fork or the crate `jolt-trace`; answer the `metadata.lean` TODOs the 2026-10-29 report settled.
   Drop the unused `ramFits`, `traceFits` and `bytecodeDomain` arguments.
 
