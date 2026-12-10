@@ -135,7 +135,7 @@ private theorem initial_state_misa {Source : Type}
   exact init_state_register joltInstance.program.entry_address
     (initialRam layout joltInstance.program.memory_init)
     { panic := false, memory_layout := layout }
-    { bytes := inputs.advice_tape, readPosition := 0 } {} Register.misa
+    { bytes := inputs.advice_tape, readPosition := 0 } {} Register.misa (Or.inl (by decide))
 
 /-- The final state of an initialized run retains Jolt's initial `misa` value.
 The final state is the last recorded post-state, or the initial state for an

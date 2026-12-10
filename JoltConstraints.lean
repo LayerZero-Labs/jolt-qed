@@ -1,7 +1,9 @@
+import JoltConstraints.translation.sail_language
 import JoltConstraints.theorems.Completeness.All
 import JoltConstraints.theorems.Completeness.completeness
 import JoltConstraints.theorems.advice_inputs
 import JoltConstraints.theorems.Soundness.soundness
+import JoltConstraints.theorems.SailSoundness.Statement
 import JoltConstraints.theorems.Soundness.FieldModuli
 import JoltConstraints.theorems.Soundness.Layer0.Bounds
 import JoltConstraints.theorems.Soundness.Layer0.Words

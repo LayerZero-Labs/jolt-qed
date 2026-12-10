@@ -98,10 +98,22 @@ noncomputable def init_state
   -- are not the first 32 virtual registers,
   -- but they are instead stored in the Sail Hashmap.
   -- So we need to set them to zero explicitly.
-  let registers : Std.ExtDHashMap Register RegisterType :=
+  let defaults : Std.ExtDHashMap Register RegisterType :=
     (Finset.univ.toList : List Register).foldl
       (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size io.memory_layout r))
       {}
+
+  let sailRegisters : Std.ExtDHashMap Register RegisterType :=
+    match ((do Functions.sail_model_init (); Functions.init_model "") : SailM Unit).run
+        { regs := defaults, mem := {}, choiceState := (), tags := (), cycleCount := 0, sailOutput := #[] } with
+    | .ok _ reset => reset.regs
+    | .error _ _ => defaults
+
+  let registers : Std.ExtDHashMap Register RegisterType :=
+    [Register.PC, Register.nextPC, Register.misa, Register.cur_privilege, Register.hart_state,
+      Register.pma_regions].foldl
+      (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size io.memory_layout r))
+      sailRegisters
 
   -- The bootstrap map contains the program/RAM bytes.
   -- `JoltInstance.initial_state` installs I/O bytes in this same map.
