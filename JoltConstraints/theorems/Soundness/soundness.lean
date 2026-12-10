@@ -22,9 +22,10 @@ set_option autoImplicit false
 -- is in Jolt's language. The field is a `JoltField`; nothing is assumed about the
 -- instance.
 -- The private inputs of the run need not be the ones given.
-theorem JoltInstance.soundness {F : Type} [Field F] (joltField : JoltField F)
+theorem JoltInstance.soundness {F : Type} {params : WitnessParams} [Field F]
+    (joltField : JoltField F)
     (joltInstance : JoltInstance SourceInstruction)
-    {params : WitnessParams} (privateInputs : JoltPrivateInputs)
+    (privateInputs : JoltPrivateInputs)
     (witness : WitnessType F params)
     (satisfied : JoltConstraints.AllConstraints joltInstance privateInputs witness) :
     joltInstance.InLanguage := by
