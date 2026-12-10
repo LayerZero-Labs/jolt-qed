@@ -570,6 +570,9 @@ termination_by (let (_, _, _) := (priv, bit_idx, stateen_reg)
 def currentlyEnabled (merge_var : extension) : SailM Bool := do
   match merge_var with
   | .Ext_Zic64b => (pure (hartSupports Ext_Zic64b))
+  | .Ext_Zicbom => (pure (hartSupports Ext_Zicbom))
+  | .Ext_Zicboz => (pure (hartSupports Ext_Zicboz))
+  | .Ext_Zkr => (pure (hartSupports Ext_Zkr))
   | .Ext_Zkt => (pure (hartSupports Ext_Zkt))
   | .Ext_Zvkt => (pure (hartSupports Ext_Zvkt))
   | .Ext_Zvkn => (pure (hartSupports Ext_Zvkn))
