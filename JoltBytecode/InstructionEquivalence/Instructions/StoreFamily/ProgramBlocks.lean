@@ -530,7 +530,7 @@ theorem setupBlock (rest : JoltISA.Program)
       Assumptions.LoadPmpOk (compute_aligned_dword_base_address val imm) 8 js.sail)
     (hmmio :
       Assumptions.NotReadableMmio (compute_aligned_dword_base_address val imm) 8 js.sail)
-    (hjolt : Assumptions.JoltRamLoadOk (compute_aligned_dword_base_address val imm) js) :
+    (hjolt : Assumptions.JoltLoadAddressOk (compute_aligned_dword_base_address val imm) js) :
     ∃ js_load : SailJoltState,
       (JoltISA.execProgram
         (.instr (JoltISA.Encoded.ADDI (.vreg JoltISA.inlineTmp0) (.xreg rs1) imm) <|
@@ -616,12 +616,11 @@ theorem setupBlock (rest : JoltISA.Program)
       (JoltISA.ld_run_vreg_vreg_from_memory_read JoltISA.inlineTmp2 JoltISA.inlineTmp1
         (0 : BitVec 12) js1 dword hld_align hld_read
         (by unfold WritableVReg; decide)
-        (by simpa [js1, base, sign_extend, Sail.BitVec.signExtend] using hmmio.ram)
         hpriv hmprv
         (by rw [haddr_ld]; exact hbytes)
         (by rw [haddr_ld]; exact hpmp)
         (by rw [haddr_ld]; exact hmmio)
-        (by rw [haddr_ld]; exact ⟨hjolt.below_backing_end⟩))
+        (by rw [haddr_ld]; exact ⟨hjolt.in_ram_or_io⟩))
   refine ⟨js_load, ?_, rfl, ?_, ?_, ?_, rfl⟩
   · rw [JoltISA.execProgram_instr_run_retire _ _ js js0 haddi]
     rw [JoltISA.execProgram_instr_run_retire _ _ js0 js1 handi]
@@ -826,9 +825,8 @@ theorem laneStoreProgram_run (width : JoltISA.AccessWidth) (imm : BitVec 12)
     (halign : load_effective_address baseValue imm &&& LoadFamily.alignmentMask width = 0)
     (haligned : AlignedDwordAccess (compute_aligned_dword_base_address baseValue imm))
     (hbytes : MemBytesPresentAt js.sail (compute_aligned_dword_base_address baseValue imm) 8)
-    (hram : JoltISA.RAM_START_ADDRESS ≤ (compute_aligned_dword_base_address baseValue imm).toNat)
-    (hload : Assumptions.JoltRamLoadOk (compute_aligned_dword_base_address baseValue imm) js)
-    (hstore : Assumptions.JoltRamStoreOk (compute_aligned_dword_base_address baseValue imm) js
+    (hload : Assumptions.JoltLoadAddressOk (compute_aligned_dword_base_address baseValue imm) js)
+    (hstore : Assumptions.JoltStoreAddressOk (compute_aligned_dword_base_address baseValue imm) js
       (JoltISA.storeDwordValue (accessBytes width) (load_effective_address baseValue imm)
         (loaded_dword_at js.sail (compute_aligned_dword_base_address baseValue imm) hbytes haligned.no_ovf)
         value) 8) :
@@ -841,8 +839,7 @@ theorem laneStoreProgram_run (width : JoltISA.AccessWidth) (imm : BitVec 12)
   let dword := loaded_dword_at js.sail base hbytes haligned.no_ovf
   let js_load := stateAfterVRegWrite js (40 : JoltISA.VReg) dword
   have hmem : JoltISA.Mmu.load_doubleword base js = .ok (.Ok dword) js := by
-    rw [JoltISA.Mmu.load_doubleword_ram js base haligned.align hram
-      (JoltISA.Mmu.effective_address_ok_of_load hram hload),
+    rw [JoltISA.Mmu.load_doubleword_ok js base haligned.align hload,
       JoltISA.Mmu.ram_doubleword_eq_loaded_dword_at js.sail base hbytes haligned.no_ovf]
   have hfirst := LoadFamily.floorLoad_run width 40 rs1 (sign_extend (m := 64) imm)
     baseValue dword .normal (ExceptionType.E_SAMO_Addr_Align ()) js hbase halign hmem
@@ -854,15 +851,15 @@ theorem laneStoreProgram_run (width : JoltISA.AccessWidth) (imm : BitVec 12)
   rw [storeDwordValue_eq_fusedSpliceValue] at hstore
   have hcode : js_splice.code_guard = js.code_guard :=
     JoltIOSetupFrame.code_guard_of_program_run (s := js_load) hsplice
-  have hstore' : Assumptions.JoltRamStoreOk base js_splice (js_splice.vregs 40) 8 := by
+  have hstore' : Assumptions.JoltStoreAddressOk base js_splice (js_splice.vregs 40) 8 := by
     rw [hdword]
     simpa [js_load, stateAfterVRegWrite, dword, load_effective_address] using
       hstore.transfer (congrArg JoltDevice.memory_layout hdevice) hcode
         (congrArg (fun s : SailState => s.mem) hsail)
   have hmem' : JoltISA.Mmu.store_doubleword base (js_splice.vregs 40) js_splice =
       .ok (.Ok true) { js_splice with sail := state_after_dword_store js_splice.sail base (js_splice.vregs 40) } := by
-    rw [JoltISA.Mmu.store_doubleword_ram js_splice base (js_splice.vregs 40)
-      haligned.align hram (JoltISA.Mmu.effective_address_ok_of_store hram hstore') hstore'.preserves_protected,
+    rw [JoltISA.Mmu.store_doubleword_ok js_splice base (js_splice.vregs 40)
+      haligned.align hstore' (by rw [hsail]; exact hbytes),
       JoltISA.Mmu.write_ram_doubleword_eq]
   have hlast := floorStore_run width rs1 40 (sign_extend (m := 64) imm) baseValue
     (ExceptionType.E_SAMO_Addr_Align ()) js_splice _ (by rw [hsail]; exact hbase) halign hmem'
@@ -1675,64 +1672,6 @@ theorem wordSpliceBlock (rest : JoltISA.Program)
   · change js_and.vregs JoltISA.inlineTmp2 ^^^ js_and.vregs JoltISA.inlineTmp0 = spliced
     rw [hand_v2, hand_v0]
     exact hspliced
-
-/-- Final dword-store block shared by all store expansions.
-
-The preceding splice block leaves the aligned dword base in `v1` and the
-modified dword in `v2`.  `SD v1, v2, 0` hands those values to Sail's memory
-write pipeline and preserves the virtual registers. -/
-theorem sdWriteBlock (rest : JoltISA.Program)
-    (js_store : SailJoltState) (base dword_new : BitVec 64) (s' : SailState)
-    (hbase : js_store.vregs JoltISA.inlineTmp1 = base)
-    (hdword : js_store.vregs JoltISA.inlineTmp2 = dword_new)
-    (h_align : base &&& (7 : BitVec 64) = 0)
-    (hwrite :
-      vmem_write_addr (Virtaddr base) 8 dword_new
-        (Store Data) false false false js_store.sail =
-      .ok (Ok true) s')
-    (h_ram : JoltISA.RAM_START_ADDRESS ≤ base.toNat)
-    (hpriv : Assumptions.CurPrivilegeMachine js_store.sail)
-    (hmprv : Assumptions.MstatusMprvZero js_store.sail)
-    (hpmp : Assumptions.StorePmpOk base 8 js_store.sail)
-    (hmmio : Assumptions.NotWritableMmio base 8 js_store.sail)
-    (hjolt : Assumptions.JoltRamStoreOk base js_store dword_new 8) :
-    ∃ js_write : SailJoltState,
-      (JoltISA.execProgram (.instr (JoltISA.Encoded.SD (.vreg JoltISA.inlineTmp1) (.vreg JoltISA.inlineTmp2) 0) rest)).run js_store =
-        (JoltISA.execProgram rest).run js_write ∧
-      js_write.sail = s' ∧
-      js_write.vregs = js_store.vregs := by
-  let js_write : SailJoltState := { js_store with sail := s' }
-  have hzero : sign_extend (m := 64) (0 : BitVec 12) = (0 : BitVec 64) := by decide
-  have haddr : js_store.vregs JoltISA.inlineTmp1 + sign_extend (m := 64) (0 : BitVec 12) = base := by
-    rw [hzero, hbase]
-    norm_num
-  have hwrite' :
-      vmem_write_addr
-        (Virtaddr (js_store.vregs JoltISA.inlineTmp1 + sign_extend (m := 64) (0 : BitVec 12)))
-        8 (js_store.vregs JoltISA.inlineTmp2)
-        (Store Data) false false false js_store.sail =
-      .ok (Ok true) s' := by
-    rw [haddr, hdword]
-    exact hwrite
-  have hsd_align :
-      (js_store.vregs JoltISA.inlineTmp1 + sign_extend (m := 64) (0 : BitVec 12)) &&&
-          (7 : BitVec 64) =
-        0 := by
-    rw [haddr]
-    exact h_align
-  have hsd :
-      (JoltISA.execInstr (JoltISA.Encoded.SD (.vreg JoltISA.inlineTmp1) (.vreg JoltISA.inlineTmp2) 0)).run js_store =
-        .ok RETIRE_SUCCESS js_write := by
-    simpa [js_write] using
-      (JoltISA.execInstr_sd_vreg_run_of_write
-        JoltISA.inlineTmp1 JoltISA.inlineTmp2 (0 : BitVec 12) js_store s' hsd_align hwrite'
-        (by simpa only [haddr] using h_ram)
-        hpriv hmprv
-        (by rw [haddr]; exact hpmp)
-        (by rw [haddr]; exact hmmio)
-        (by rw [haddr, hdword]; exact hjolt))
-  refine ⟨js_write, ?_, rfl, rfl⟩
-  rw [JoltISA.execProgram_instr_run_retire _ _ js_store js_write hsd]
 
 end StoreProgramBlocks
 

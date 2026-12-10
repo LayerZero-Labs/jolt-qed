@@ -24,9 +24,7 @@ theorem ld_run_vreg_vreg {faultClass : LoadFaultClass}
     (h_align :
       (js.vregs base + sign_extend (m := 64) imm) &&& (7 : BitVec 64) = 0)
     (hvd : WritableVReg vd)
-    (h_ram : RAM_START_ADDRESS ≤ (js.vregs base + sign_extend (m := 64) imm).toNat)
-    (h_legal : Mmu.effective_address_ok js.jolt_device
-      (js.vregs base + sign_extend (m := 64) imm).toNat false = true) :
+    (hjolt : Assumptions.JoltLoadAddressOk (js.vregs base + sign_extend (m := 64) imm) js) :
     (execInstr (JoltISA.Encoded.LD faultClass (.vreg vd) (.vreg base) imm)).run js =
       .ok RETIRE_SUCCESS
         { js with
@@ -39,7 +37,7 @@ theorem ld_run_vreg_vreg {faultClass : LoadFaultClass}
   simp only [bind, EStateM.bind, pure, EStateM.pure, EStateM.run,
     get, getThe, MonadStateOf.get, EStateM.get]
   rw [ite_eq_left h_align]
-  simp only [EStateM.bind, Mmu.load_doubleword_ram _ _ h_align h_ram h_legal]
+  simp only [EStateM.bind, Mmu.load_doubleword_ok _ _ h_align hjolt]
   simp only [writeVReg, hvd, ↓reduceIte,
     modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet, EStateM.pure]
 
@@ -51,9 +49,7 @@ theorem ld_run_vreg_xreg {faultClass : LoadFaultClass}
     (h_align :
       (baseValue + sign_extend (m := 64) imm) &&& (7 : BitVec 64) = 0)
     (hvd : WritableVReg vd)
-    (h_ram : RAM_START_ADDRESS ≤ (baseValue + sign_extend (m := 64) imm).toNat)
-    (h_legal : Mmu.effective_address_ok js.jolt_device
-      (baseValue + sign_extend (m := 64) imm).toNat false = true) :
+    (hjolt : Assumptions.JoltLoadAddressOk (baseValue + sign_extend (m := 64) imm) js) :
     (execInstr (JoltISA.Encoded.LD faultClass (.vreg vd) (.xreg base) imm)).run js =
       .ok RETIRE_SUCCESS
         { js with
@@ -67,7 +63,7 @@ theorem ld_run_vreg_xreg {faultClass : LoadFaultClass}
   rw [hbase]
   dsimp only
   rw [ite_eq_left h_align]
-  simp only [EStateM.bind, Mmu.load_doubleword_ram _ _ h_align h_ram h_legal]
+  simp only [EStateM.bind, Mmu.load_doubleword_ok _ _ h_align hjolt]
   simp only [writeVReg, hvd, ↓reduceIte,
     modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet, EStateM.pure]
 

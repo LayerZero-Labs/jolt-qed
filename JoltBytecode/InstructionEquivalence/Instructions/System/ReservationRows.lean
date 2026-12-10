@@ -40,6 +40,15 @@ def reservationRamCheck (scratch : JoltISA.VReg) (rs1 : regidx) : JoltISA.Progra
   .instr (.LUI (.vreg scratch) 0x80000000#64)
     (.instr (.VirtualAssertLTE (.vreg scratch) (.xreg rs1) 0#128) (.done RETIRE_SUCCESS))
 
+theorem ram_le_of_reservationBase {double : Bool} {addr : BitVec 64} {js : SailJoltState}
+    (h : Assumptions.JoltRamLoadOk (reservationBase double addr) js) :
+    JoltISA.RAM_START_ADDRESS ≤ addr.toNat := by
+  have hb := h.ram
+  cases double
+  · simp only [reservationBase, amoWordBase, Bool.false_eq_true, ite_false, BitVec.toNat_and] at hb
+    exact le_trans hb Nat.and_le_left
+  · simpa only [reservationBase, ite_true] using hb
+
 /-- The lower-RAM assertion writes only its scratch register when it succeeds.
 For example, address `0x80000008` passes this assertion. -/
 theorem reservationRamCheck_run (scratch : JoltISA.VReg) (rs1 : regidx)
@@ -195,10 +204,7 @@ theorem lrRows_run (double : Bool) (rd rs1 : regidx)
     (js : SailJoltState) (addr : BitVec 64)
     (hr : rX_bits rs1 js.sail = .ok addr js.sail)
     (ha : addr &&& (if double then 7#64 else 3#64) = 0#64)
-    (hram : JoltISA.RAM_START_ADDRESS ≤ addr.toNat)
-    (hbase : JoltISA.RAM_START_ADDRESS ≤ (reservationBase double addr).toNat)
-    (hlegal : JoltISA.Mmu.effective_address_ok js.jolt_device
-      (reservationBase double addr).toNat false = true) :
+    (hjolt : Assumptions.JoltRamLoadOk (reservationBase double addr) js) :
     JoltISA.execProgram (lrRows double rd rs1) js =
       .ok RETIRE_SUCCESS (lrPost double rd js addr
         (JoltISA.Mmu.ram_doubleword js.sail.mem (reservationBase double addr).toNat)) := by
@@ -208,7 +214,8 @@ theorem lrRows_run (double : Bool) (rd rs1 : regidx)
   have hscratch : WritableVReg scratch := by
     dsimp only [scratch]
     cases h : JoltISA.isX0 rd <;> simp [WritableVReg]
-  have hcheck := reservationRamCheck_run scratch rs1 js addr hscratch hr hram
+  have hcheck := reservationRamCheck_run scratch rs1 js addr hscratch hr
+    (ram_le_of_reservationBase hjolt)
   have hreserve := lrReserveRows_run double rs1 checked addr hr
   have hrs : rX_bits rs1 reserved.sail = .ok addr reserved.sail := by
     cases double <;> exact hr
@@ -218,9 +225,10 @@ theorem lrRows_run (double : Bool) (rd rs1 : regidx)
     have hdev : reserved.jolt_device = js.jolt_device := by cases double <;> rfl
     have hsail : reserved.sail = js.sail := by cases double <;> rfl
     have hlegal' : JoltISA.Mmu.effective_address_ok reserved.jolt_device
-        (reservationBase double addr).toNat false = true := by rw [hdev]; exact hlegal
+        (reservationBase double addr).toNat false = true := by
+      rw [hdev]; exact JoltISA.Mmu.effective_address_ok_of_ramLoad hjolt
     rw [← hsail]
-    apply JoltISA.Mmu.load_doubleword_ram reserved _ _ hbase hlegal'
+    apply JoltISA.Mmu.load_doubleword_ram reserved _ _ hjolt.ram hlegal'
     cases double
     · exact AtomicFamily.amo_word_base_aligned addr
     · exact ha
@@ -249,17 +257,14 @@ theorem lrRows_spec (double : Bool) (rd rs1 : regidx)
     (js : SailJoltState) (addr : BitVec 64)
     (hr : rX_bits rs1 js.sail = .ok addr js.sail)
     (ha : addr &&& (if double then 7#64 else 3#64) = 0#64)
-    (hram : JoltISA.RAM_START_ADDRESS ≤ addr.toNat)
-    (hbase : JoltISA.RAM_START_ADDRESS ≤ (reservationBase double addr).toNat)
-    (hlegal : JoltISA.Mmu.effective_address_ok js.jolt_device
-      (reservationBase double addr).toNat false = true) :
+    (hjolt : Assumptions.JoltRamLoadOk (reservationBase double addr) js) :
     System.systemProjectResult (JoltISA.execProgram (lrRows double rd rs1) js) =
       .ok RETIRE_SUCCESS (stateAfterWrite
         (System.systemProject (withReservation js addr (if double then addr else 0#64))) rd
         (if double then JoltISA.Mmu.ram_doubleword js.sail.mem addr.toNat else
           AtomicFamily.amoWordLaneOld addr
             (JoltISA.Mmu.ram_doubleword js.sail.mem (amoWordBase addr).toNat))) := by
-  rw [lrRows_run double rd rs1 js addr hr ha hram hbase hlegal]
+  rw [lrRows_run double rd rs1 js addr hr ha hjolt]
   have hzero (s : SailState) (v : BitVec 64) (h : JoltISA.isX0 rd = true) :
       stateAfterWrite s rd v = s := JoltISA.stateAfterWrite_of_isX0_eq_true h s v
   cases hd : JoltISA.isX0 rd <;> cases double <;>

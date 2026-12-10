@@ -86,7 +86,9 @@ theorem sdJolt_reduces_to_vmem_write_addr
       exact BitVec.and_not_eq_self_of_and_eq_zero x 7 hx
     have hbase_eq : compute_aligned_dword_base_address h.rs1_val imm = ea := by
       simpa [compute_aligned_dword_base_address, ea] using hclear ea halign_ea
-    have hjolt : Assumptions.JoltRamStoreOk ea js h.rs2_val 8 := by
+    have hpresent : MemBytesPresentAt js.sail ea 8 := by
+      rw [← hbase_eq]; exact h.dword_present.memBytesPresentAt
+    have hjolt : Assumptions.JoltStoreAddressOk ea js h.rs2_val 8 := by
       have hstore := h.jolt_store.ram_store
       simp only [JoltISA.storeDwordValue] at hstore
       rwa [show load_effective_address h.rs1_val imm &&& (-8 : BitVec 64) = ea from hbase_eq]
@@ -95,9 +97,7 @@ theorem sdJolt_reduces_to_vmem_write_addr
     simp only [EStateM.bind]
     rw [JoltISA.Mmu.store_doubleword_eq_sail js ea h.rs2_val h.cur_privilege h.mstatus_mprv
       (aligned_dword_access_of_align ea halign_ea) hstore_access.store_pmp
-      hstore_access.write_mmio
-      (JoltISA.Mmu.effective_address_ok_of_store hstore_access.write_mmio.ram hjolt)
-      hjolt.preserves_protected]
+      hstore_access.write_mmio hjolt hpresent]
     unfold liftSail
     unfold System.systemProjectResult
     simp only [hwrite, hwrite_raw, EStateM.pure]

@@ -106,7 +106,7 @@ theorem StoreProgramEqSailAssumptions.ramStore
     (h : StoreProgramEqSailAssumptions imm rs2 rs1 js storeWidth)
     (hbytes : MemBytesPresentAt js.sail (compute_aligned_dword_base_address h.rs1_val imm) 8)
     (hno_ovf : (compute_aligned_dword_base_address h.rs1_val imm).toNat + 7 < 2 ^ 64) :
-    Assumptions.JoltRamStoreOk (compute_aligned_dword_base_address h.rs1_val imm) js
+    Assumptions.JoltStoreAddressOk (compute_aligned_dword_base_address h.rs1_val imm) js
       (JoltISA.storeDwordValue storeWidth (load_effective_address h.rs1_val imm)
         (loaded_dword_at js.sail (compute_aligned_dword_base_address h.rs1_val imm) hbytes hno_ovf)
         h.rs2_val) 8 := by

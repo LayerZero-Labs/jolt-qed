@@ -8,12 +8,6 @@ set_option autoImplicit false
 
 namespace JoltConstraints
 
-/-- The input and advice areas start on doubleword boundaries.
-For example, every layout `MemoryLayout.new` builds qualifies (`new_advice_regions`). -/
-def RegionsWordAligned (layout : MemoryLayout) : Prop :=
-  layout.input_start.toNat % 8 = 0 ∧ layout.trusted_advice_start.toNat % 8 = 0 ∧
-    layout.untrusted_advice_start.toNat % 8 = 0
-
 /-- Every layout `MemoryLayout.new` builds starts its input and advice areas on doubleword
 boundaries; for example, the input area starts where the higher advice area ends.
 Jolt at `504dd78a2`: `common/src/jolt_device.rs` (`MemoryLayout::try_new`). -/

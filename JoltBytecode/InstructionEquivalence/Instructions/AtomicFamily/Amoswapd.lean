@@ -67,7 +67,7 @@ private theorem amoswapdProgramAuto_eq_sail
         rs2 rs1 js js_afterLoad h.cur_privilege h.mstatus_mprv
         addr rs2Val h.rs1_read h.rs2_read hstore_pmp hwrite_mmio
         h_align hld_sail (by simpa only [JoltISA.amoDwordStoreValue] using
-          amo_dword_bundle_store_ok h hbytes (amo_dword_aligned_no_ovf addr h_align)) hld_setup
+          amo_dword_bundle_store_ok h hbytes (amo_dword_aligned_no_ovf addr h_align)) hbytes hld_setup
     obtain ⟨js_afterWrite, haddi, haddi_sail⟩ :=
       amo_dword_writeback_after_store_run_from oldReg
         rd js_afterLoad js_afterStore addr old hsd_vregs hld_old

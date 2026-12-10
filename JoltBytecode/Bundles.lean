@@ -212,7 +212,7 @@ structure LoadProgramEqSailAssumptions (imm : BitVec 12) (rs1 : regidx)
         (compute_aligned_dword_base_address rs1_val imm) js.sail where
   cur_privilege : Assumptions.CurPrivilegeMachine js.sail
   mstatus_mprv : Assumptions.MstatusMprvZero js.sail
-  jolt_ram : Assumptions.JoltRamLoadOk (compute_aligned_dword_base_address rs1_val imm) js
+  jolt_ram : Assumptions.JoltLoadAddressOk (compute_aligned_dword_base_address rs1_val imm) js
 
 theorem LoadProgramEqSailAssumptions.linkedCSRs
     {imm : BitVec 12} {rs1 : regidx} {js : SailJoltState}
@@ -271,7 +271,7 @@ structure AmoDwordProgramEqSailAssumptions
       DwordAtomicWindowAssumptions op rs1_val js.sail where
   cur_privilege : Assumptions.CurPrivilegeMachine js.sail
   mstatus_mprv : Assumptions.MstatusMprvZero js.sail
-  jolt_ram_load : Assumptions.JoltRamLoadOk rs1_val js
+  jolt_ram_load : Assumptions.JoltLoadAddressOk rs1_val js
   jolt_store : Assumptions.JoltAmoDwordStoreOk op rs1_val rs2_val js
 
 theorem AmoDwordProgramEqSailAssumptions.rdReadable
@@ -294,7 +294,7 @@ structure AmoWordProgramEqSailAssumptions
       DwordAtomicWindowAssumptions op (amoWordBase rs1_val) js.sail where
   cur_privilege : Assumptions.CurPrivilegeMachine js.sail
   mstatus_mprv : Assumptions.MstatusMprvZero js.sail
-  jolt_ram_load : Assumptions.JoltRamLoadOk (amoWordBase rs1_val) js
+  jolt_ram_load : Assumptions.JoltLoadAddressOk (amoWordBase rs1_val) js
   jolt_store : Assumptions.JoltAmoWordStoreOk op rs1_val rs2_val js
 
 theorem AmoWordProgramEqSailAssumptions.rdReadable

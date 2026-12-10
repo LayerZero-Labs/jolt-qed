@@ -36,7 +36,7 @@ theorem amo_word_swap_pre64_aligned_run_for
     (hread : Assumptions.NotReadableMmio (amoWordBase addr) 8 js.sail)
     (h_no_ovf : (amoWordBase addr).toNat + 7 < 2 ^ 64)
     (halign : addr &&& (3 : BitVec 64) = 0)
-    (hjolt : Assumptions.JoltRamLoadOk (amoWordBase addr) js) :
+    (hjolt : Assumptions.JoltLoadAddressOk (amoWordBase addr) js) :
     ∃ pre,
       (JoltISA.execProgram (JoltISA.amoPre64Program rs1 (JoltISA.amoWordOldVRegFor rd)
         (JoltISA.amoWordDwordVRegFor rd) (JoltISA.amoWordLaneVRegFor rd) tail)).run js =
@@ -772,7 +772,8 @@ theorem amo_word_swap_sd_spliced_dword_run
     (h_base : js.vregs JoltISA.amoWordSwapMaskVReg = amoWordBase addr)
     (h_dword : js.vregs JoltISA.amoWordSwapDwordVReg = dwordNew)
     (h_old : js.vregs JoltISA.amoWordSwapOldVReg = old)
-    (hjolt : Assumptions.JoltRamStoreOk (amoWordBase addr) js dwordNew 8) :
+    (hjolt : Assumptions.JoltStoreAddressOk (amoWordBase addr) js dwordNew 8)
+    (hpresent : MemBytesPresentAt s (amoWordBase addr) 8) :
     ∃ js',
       js'.sail = state_after_dword_store s (amoWordBase addr) dwordNew ∧
       js'.vregs JoltISA.amoWordSwapOldVReg = old ∧
@@ -813,11 +814,11 @@ theorem amo_word_swap_sd_spliced_dword_run
       JoltISA.amoWordSwapMaskVReg JoltISA.amoWordSwapDwordVReg (0 : BitVec 12)
       js (state_after_dword_store s (amoWordBase addr) dwordNew)
       hsd_align hwrite_current
-      (by rw [h_base, amo_word_zero_offset_addr]; exact hwrite_mmio.ram)
       (by rw [h_sail]; exact hpriv) (by rw [h_sail]; exact hmprv)
       (by rw [h_sail, h_base, amo_word_zero_offset_addr]; exact hstore_pmp)
       (by rw [h_sail, h_base, amo_word_zero_offset_addr]; exact hwrite_mmio)
       (by rw [h_base, amo_word_zero_offset_addr, h_dword]; exact hjolt)
+      (by rw [h_sail, h_base, amo_word_zero_offset_addr]; exact hpresent)
   refine ⟨js', rfl, ?_, ?_⟩
   · exact h_old
   · intro tail
@@ -836,7 +837,8 @@ theorem amo_word_swap_sd_spliced_dword_run_for
     (h_base : js.vregs (JoltISA.amoWordSwapMaskVRegFor rd) = amoWordBase addr)
     (h_dword : js.vregs (JoltISA.amoWordSwapDwordVRegFor rd) = dwordNew)
     (h_old : js.vregs (JoltISA.amoWordSwapOldVRegFor rd) = old)
-    (hjolt : Assumptions.JoltRamStoreOk (amoWordBase addr) js dwordNew 8) :
+    (hjolt : Assumptions.JoltStoreAddressOk (amoWordBase addr) js dwordNew 8)
+    (hpresent : MemBytesPresentAt s (amoWordBase addr) 8) :
     ∃ js',
       js'.sail = state_after_dword_store s (amoWordBase addr) dwordNew ∧
       js'.vregs (JoltISA.amoWordSwapOldVRegFor rd) = old ∧
@@ -880,11 +882,11 @@ theorem amo_word_swap_sd_spliced_dword_run_for
       maskReg dwordReg (0 : BitVec 12)
       js (state_after_dword_store s (amoWordBase addr) dwordNew)
       hsd_align hwrite_current
-      (by rw [h_base, amo_word_zero_offset_addr]; exact hwrite_mmio.ram)
       (by rw [h_sail]; exact hpriv) (by rw [h_sail]; exact hmprv)
       (by rw [h_sail, h_base, amo_word_zero_offset_addr]; exact hstore_pmp)
       (by rw [h_sail, h_base, amo_word_zero_offset_addr]; exact hwrite_mmio)
       (by rw [h_base, amo_word_zero_offset_addr, h_dword]; exact hjolt)
+      (by rw [h_sail, h_base, amo_word_zero_offset_addr]; exact hpresent)
   refine ⟨js', rfl, ?_, ?_⟩
   · exact h_old
   · intro tail
@@ -962,7 +964,7 @@ theorem amo_word_swap_post64_amoswap_aligned_run
         (amoWordShiftedOld addr
           (loaded_dword_at js.sail (amoWordBase addr) hbytes_base h_no_ovf))
         31 0 : BitVec 32) = oldWord)
-    (hjolt_store : Assumptions.JoltRamStoreOk (amoWordBase addr) js (amoWordSplicedDword addr rs2Val (JoltISA.Mmu.ram_doubleword js.sail.mem (amoWordBase addr).toNat)) 8)
+    (hjolt_store : Assumptions.JoltStoreAddressOk (amoWordBase addr) js (amoWordSplicedDword addr rs2Val (JoltISA.Mmu.ram_doubleword js.sail.mem (amoWordBase addr).toNat)) 8)
     (hpre_setup : JoltIOSetupFrame.SetupSame js js_pre) :
     ∃ jsf : SailJoltState,
       (JoltISA.execProgram
@@ -1021,6 +1023,7 @@ theorem amo_word_swap_post64_amoswap_aligned_run
           (congrArg (fun s : SailState => s.mem) hstore_base_sail)
         simpa only [dwordNew, dword,
           JoltISA.Mmu.ram_doubleword_eq_loaded_dword_at js.sail _ hbytes_base h_no_ovf] using hs)
+      hbytes_base
   have hword_store :
       state_after_dword_store js.sail (amoWordBase addr) dwordNew =
         state_after_word_store js.sail addr wordResult := by
@@ -1087,7 +1090,7 @@ theorem amo_word_swap_post64_amoswap_aligned_run_for
         (amoWordShiftedOld addr
           (loaded_dword_at js.sail (amoWordBase addr) hbytes_base h_no_ovf))
         31 0 : BitVec 32) = oldWord)
-    (hjolt_store : Assumptions.JoltRamStoreOk (amoWordBase addr) js (amoWordSplicedDword addr rs2Val (JoltISA.Mmu.ram_doubleword js.sail.mem (amoWordBase addr).toNat)) 8)
+    (hjolt_store : Assumptions.JoltStoreAddressOk (amoWordBase addr) js (amoWordSplicedDword addr rs2Val (JoltISA.Mmu.ram_doubleword js.sail.mem (amoWordBase addr).toNat)) 8)
     (hpre_setup : JoltIOSetupFrame.SetupSame js js_pre) :
     ∃ jsf : SailJoltState,
       (JoltISA.execProgram
@@ -1148,6 +1151,7 @@ theorem amo_word_swap_post64_amoswap_aligned_run_for
           (congrArg (fun s : SailState => s.mem) hstore_base_sail)
         simpa only [dwordNew, dword,
           JoltISA.Mmu.ram_doubleword_eq_loaded_dword_at js.sail _ hbytes_base h_no_ovf] using hs)
+      hbytes_base
   have hword_store :
       state_after_dword_store js.sail (amoWordBase addr) dwordNew =
         state_after_word_store js.sail addr wordResult := by
@@ -1214,8 +1218,8 @@ theorem amoswapwProgram_concrete_aligned
     (hstore_pmp : Assumptions.StorePmpOk (amoWordBase addr) 8 js.sail)
     (hwrite_mmio : Assumptions.NotWritableMmio (amoWordBase addr) 8 js.sail)
     (h_align : addr &&& (3 : BitVec 64) = 0)
-    (hjolt_load : Assumptions.JoltRamLoadOk (amoWordBase addr) js)
-    (hjolt_store : Assumptions.JoltRamStoreOk (amoWordBase addr) js (amoWordSplicedDword addr rs2Val (JoltISA.Mmu.ram_doubleword js.sail.mem (amoWordBase addr).toNat)) 8)
+    (hjolt_load : Assumptions.JoltLoadAddressOk (amoWordBase addr) js)
+    (hjolt_store : Assumptions.JoltStoreAddressOk (amoWordBase addr) js (amoWordSplicedDword addr rs2Val (JoltISA.Mmu.ram_doubleword js.sail.mem (amoWordBase addr).toNat)) 8)
     (hold :
       (Sail.BitVec.extractLsb
         (amoWordShiftedOld addr

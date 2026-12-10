@@ -86,8 +86,8 @@ theorem shProgramAuto_reduces_to_dword_store (imm : BitVec 12) (rs2 rs1 : regidx
       Assumptions.StorePmpOk (compute_aligned_dword_base_address rs1_val imm) 8 js.sail)
     (hwrite_mmio :
       Assumptions.NotWritableMmio (compute_aligned_dword_base_address rs1_val imm) 8 js.sail)
-    (hjolt_load : Assumptions.JoltRamLoadOk (compute_aligned_dword_base_address rs1_val imm) js)
-    (hjolt_store : Assumptions.JoltRamStoreOk (compute_aligned_dword_base_address rs1_val imm) js
+    (hjolt_load : Assumptions.JoltLoadAddressOk (compute_aligned_dword_base_address rs1_val imm) js)
+    (hjolt_store : Assumptions.JoltStoreAddressOk (compute_aligned_dword_base_address rs1_val imm) js
       (JoltISA.storeDwordValue 2 (load_effective_address rs1_val imm)
         (loaded_dword_at js.sail (compute_aligned_dword_base_address rs1_val imm)
           hbytes h_base_aligned.no_ovf) rs2_val) 8) :
@@ -107,7 +107,7 @@ theorem shProgramAuto_reduces_to_dword_store (imm : BitVec 12) (rs2 rs1 : regidx
     (compute_aligned_dword_base_address rs1_val imm) hsetup
   obtain ⟨js', hrun, hsail⟩ := StoreProgramBlocks.laneStoreProgram_run .halfword
     imm rs1 rs2 js rs1_val rs2_val hrs1 hrs2 hsetup.halfword_aligned
-    h_base_aligned hbytes hread_mmio.ram hjolt_load hjolt_store
+    h_base_aligned hbytes hjolt_load hjolt_store
   refine ⟨js', hrun, ?_⟩
   rw [hsail]
   exact congrArg (state_after_dword_store js.sail
@@ -207,8 +207,8 @@ theorem shProgramAuto_concrete_aligned (imm : BitVec 12) (rs2 rs1 : regidx)
       Assumptions.StorePmpOk (compute_aligned_dword_base_address rs1_val imm) 8 js.sail)
     (hwrite_mmio :
       Assumptions.NotWritableMmio (compute_aligned_dword_base_address rs1_val imm) 8 js.sail)
-    (hjolt_load : Assumptions.JoltRamLoadOk (compute_aligned_dword_base_address rs1_val imm) js)
-    (hjolt_store : Assumptions.JoltRamStoreOk (compute_aligned_dword_base_address rs1_val imm) js
+    (hjolt_load : Assumptions.JoltLoadAddressOk (compute_aligned_dword_base_address rs1_val imm) js)
+    (hjolt_store : Assumptions.JoltStoreAddressOk (compute_aligned_dword_base_address rs1_val imm) js
       (JoltISA.storeDwordValue 2 (load_effective_address rs1_val imm)
         (loaded_dword_at js.sail (compute_aligned_dword_base_address rs1_val imm)
           hbytes h_base_aligned.no_ovf) rs2_val) 8) :
