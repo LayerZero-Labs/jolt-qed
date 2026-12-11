@@ -1,6 +1,7 @@
 import JoltBytecode.InstructionEquivalence.ProofSupport.HartConfig
 import JoltBytecode.InstructionEquivalence.ProofSupport.BundleLemmas
 import JoltBytecode.InstructionEquivalence.Instructions.System.Common
+import JoltBytecode.InstructionEquivalence.ProofSupport.SailTrap
 
 open Sail Sail.ConcurrencyInterfaceV1 LeanRV64D LeanRV64D.Functions
 
@@ -49,16 +50,6 @@ theorem is_landing_pad_expected_run (s : SailState) (hinv : StepInvariant s) :
   unfold is_landing_pad_expected
   simp only [bind, EStateM.bind, help, pure, EStateM.pure]
   rfl
-
-def setReg (s : SailState) (r : Register) (v : RegisterType r) : SailState :=
-  { s with regs := s.regs.insert r v }
-
-theorem writeReg_run (s : SailState) (r : Register) (v : RegisterType r) :
-    (LeanRV64D.writeReg r v : SailM Unit) s = .ok () (setReg s r v) := rfl
-
-theorem setReg_get?_ne (s : SailState) {r r' : Register} (v : RegisterType r) (h : r ≠ r') :
-    (setReg s r v).regs.get? r' = s.regs.get? r' :=
-  System.extDHashMap_get?_insert_of_ne s.regs v h
 
 theorem setReg_present (s : SailState) (r : Register) (v : RegisterType r)
     (h : ∀ r', Assumptions.SailRegReadable r' s) :

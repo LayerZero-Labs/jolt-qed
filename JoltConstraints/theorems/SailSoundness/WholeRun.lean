@@ -1,10 +1,14 @@
 import JoltConstraints.theorems.SailSoundness.Hypotheses
+import JoltConstraints.theorems.SailSoundness.StepStart
 import JoltConstraints.theorems.SailSoundness.SourceBlock
+import JoltConstraints.theorems.SailSoundness.Legal
+import JoltConstraints.theorems.SailSoundness.CodeBytes
 import JoltConstraints.theorems.advice_inputs
 import JoltConstraints.theorems.Completeness.Helpers.IOSetupFrame
 import JoltConstraints.theorems.execution_facts
 import JoltConstraints.theorems.execution_conditions
 import JoltConstraints.theorems.ProgramLayout
+import JoltConstraints.theorems.SailSoundness.BlockStep
 
 open LeanRV64D LeanRV64D.Functions
 
@@ -36,8 +40,9 @@ theorem HonestTrace.last_jolt_device {x : JoltInstance SourceInstruction}
 def SailTracksJolt (js : SailJoltState) (s : SailState) : Prop :=
   s.mem = js.sail.mem ∧
   s.regs.get? Register.PC = js.sail.regs.get? Register.nextPC ∧
-  ∀ r, r ≠ Register.PC → r ≠ Register.minstret → r ≠ Register.minstret_increment →
-    s.regs.get? r = (System.systemProject js).regs.get? r
+  (∀ r, r ≠ Register.PC → r ≠ Register.minstret → r ≠ Register.minstret_increment →
+    s.regs.get? r = (System.systemProject js).regs.get? r) ∧
+  AllRegistersPresent s
 
 theorem systemProject_regs_of_synced (js : SailJoltState)
     (mtvec : js.sail.regs.get? Register.mtvec = some (js.vregs JoltISA.trapHandlerVReg))
@@ -63,28 +68,14 @@ theorem systemProject_regs_of_synced (js : SailJoltState)
     System.extDHashMap_insert_eq_self_of_get? _ _ _ addr,
     System.extDHashMap_insert_eq_self_of_get? _ _ _ width]
 
-theorem init_state_reset_register (entryAddress : BitVec 64) (ram : Array (BitVec 8))
-    (device : JoltDevice) (adviceTape : JoltAdviceTape) (hostIO : JoltHostIOConfig)
-    (register : Register)
-    (notJolt : register ∉ [Register.PC, Register.nextPC, Register.misa, Register.cur_privilege,
-      Register.hart_state, Register.pma_regions]) :
-    (init_state entryAddress ram device adviceTape hostIO).sail.regs.get? register =
-      (SailInit.sailInitRegs ((Finset.univ.toList : List Register).foldl
-        (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size device.memory_layout r))
-          {})).get? register := by
-  rw [init_state_regs, fold_insert_get, ite_eq_right notJolt]
-
-macro "sail_init_get" : tactic => `(tactic| simp only [SailInit.sailInitRegs, SailInit.resetSysRegs,
-  SailInit.modelInitRegs, Std.ExtDHashMap.get?_insert_self, ne_eq, reduceCtorEq, not_false_eq_true,
-  SailInit.get?_insert_of_ne])
-
 theorem HonestTrace.tracks_initial {x : JoltInstance SourceInstruction}
     {privateInputs : JoltPrivateInputs} (trace : HonestTrace x privateInputs) :
     SailTracksJolt trace.initialState trace.initialState.sail := by
   obtain ⟨layout, _, _, _, _, built⟩ := initial_state_build x privateInputs _ trace.initialized
   obtain ⟨_, _, shape⟩ := JoltConstraints.initialState_shape _ _ _ _ _ _ built
-  rw [shape]
-  refine ⟨rfl, ?_, ?_⟩
+  have present := initial_state_registers_present x privateInputs _ trace.initialized
+  rw [shape] at present ⊢
+  refine ⟨rfl, ?_, ?_, present⟩
   · dsimp only
     rw [init_state_register _ _ _ _ _ Register.PC (Or.inl (by decide)),
       init_state_register _ _ _ _ _ Register.nextPC (Or.inl (by decide))]
@@ -297,7 +288,11 @@ structure JoltRunInvariant (x : JoltInstance SourceInstruction) (init js : SailJ
   device : js.jolt_device = init.jolt_device
   guard : js.code_guard = init.code_guard
   code : ∀ source ∈ x.program.instructions.toList, ∀ k < (if source.is_compressed then 2 else 4),
-    js.sail.mem.get? (source.address.toNat + k) = init.sail.mem.get? (source.address.toNat + k)
+    ∀ b, init.sail.mem.get? (source.address.toNat + k) = some b →
+      js.sail.mem.get? (source.address.toNat + k) = some b
+  mem : ∀ a, init.jolt_device.memory_layout.get_lowest_address.toNat ≤ a →
+    a < JoltISA.RAM_START_ADDRESS + init.jolt_device.memory_layout.ram_size →
+    (js.sail.mem.get? a).isSome
 
 theorem JoltRunInvariant.initial {x : JoltInstance SourceInstruction}
     {privateInputs : JoltPrivateInputs} {init : SailJoltState}
@@ -305,14 +300,16 @@ theorem JoltRunInvariant.initial {x : JoltInstance SourceInstruction}
     JoltRunInvariant x init init := by
   obtain ⟨_, _, _, _, _, built⟩ := initial_state_build x privateInputs _ initialized
   obtain ⟨_, _, shape⟩ := JoltConstraints.initialState_shape _ _ _ _ _ _ built
-  refine ⟨fun _ _ => rfl, ?_, ?_, ?_, ?_, rfl, rfl, fun _ _ _ _ => rfl⟩ <;> rw [shape] <;>
+  have mem := SailStepStart.init_mem_present initialized
+  refine ⟨fun _ _ => rfl, ?_, ?_, ?_, ?_, rfl, rfl, fun _ _ _ _ _ h => h, mem⟩ <;> rw [shape] <;>
     constructor <;> simp [init_state]
 
 theorem JoltRunInvariant.after_advance_pc {x : JoltInstance SourceInstruction} {init js : SailJoltState}
     (inv : JoltRunInvariant x init js) (address : BitVec 64) (compressed : Bool) :
     JoltRunInvariant x init (advance_pc address compressed js) := by
   refine ⟨fun r notJolt => ?_, ⟨inv.mstatus.mstatus_bits⟩, ⟨inv.mtvec.mtvec_mode⟩,
-    ⟨inv.mepc.mepc_align⟩, ⟨inv.reservation.reservation_pair⟩, inv.device, inv.guard, inv.code⟩
+    ⟨inv.mepc.mepc_align⟩, ⟨inv.reservation.reservation_pair⟩, inv.device, inv.guard, inv.code,
+    inv.mem⟩
   have notPC : Register.PC ≠ r := fun same => notJolt (same ▸ by simp [joltSailRegisters])
   have notNext : Register.nextPC ≠ r := fun same => notJolt (same ▸ by simp [joltSailRegisters])
   simp only [advance_pc]
@@ -324,11 +321,39 @@ theorem JoltRunInvariant.source_rows {x : JoltInstance SourceInstruction}
     (initialized : x.initial_state privateInputs = some init) (accepted : x.bytecode.isSome)
     (source : SourceInstructionRow SourceInstruction) (member : source ∈ x.program.instructions.toList)
     (i : RiscvInstruction) (isRiscv : source.instruction = .riscv i)
-    (noHalt : source.instruction.haltKind? = none)
     (expanded : ExpandedSource) (expands : source.instruction.expand = some expanded)
-    {js js' : SailJoltState} (inv : JoltRunInvariant x init js) (runs : RowsRun expanded.instrs js js') :
+    {js js' : SailJoltState} (inv : JoltRunInvariant x init js)
+    (runs : RowsRun expanded.instrs (advance_pc source.address source.is_compressed js) js') :
     JoltRunInvariant x init js' := by
-  sorry
+  have start := inv.after_advance_pc source.address source.is_compressed
+  have kept := SailRowFrame.rows_kept _ _ _ runs
+  have protect := SailRowFrame.rows_protect _ _ _ runs
+  have device := SailRowFrame.rows_device _ _ _ runs
+  have even : source.address.getLsbD 0 = false := by
+    have addressOk := SailCodeBytes.source_address_ok accepted source member
+    simp only [bytecode_address_ok, Bool.and_eq_true, beq_iff_eq] at addressOk
+    simp only [BitVec.getLsbD, Nat.testBit_zero, decide_eq_false_iff_not]
+    omega
+  have atPC : (advance_pc source.address source.is_compressed js).sail.regs.get? Register.PC =
+      some source.address := by
+    simp only [advance_pc]
+    rw [System.extDHashMap_get?_insert_of_ne _ _ (by decide), Std.ExtDHashMap.get?_insert_self]
+  have atNext : (advance_pc source.address source.is_compressed js).sail.regs.get? Register.nextPC =
+      some (source.address + if source.is_compressed then 2 else 4) := by
+    simp only [advance_pc, Std.ExtDHashMap.get?_insert_self]
+  have legal := SailLegal.rows_legal i expanded (isRiscv ▸ expands) _ js'
+    ⟨start.mstatus.mstatus_bits, start.mtvec.mtvec_mode, start.mepc.mepc_align,
+      start.reservation.reservation_pair⟩
+    source.address _ even atPC atNext runs
+  refine ⟨fun r notJolt => (kept r notJolt).trans (start.regs r notJolt), ⟨legal.mstatus_bits⟩,
+    ⟨legal.mtvec_mode⟩, ⟨legal.mepc_align⟩, ⟨legal.reservation_pair⟩,
+    device.symm.trans start.device, protect.code.trans start.guard, ?_,
+    fun a lo hi => SailRowFrame.rows_grow _ _ _ runs a (start.mem a lo hi)⟩
+  intro other otherMember k hk b hb
+  exact SailRowFrame.rows_code_byte _ _ js' runs _
+    ((JoltISA.Mmu.protected_byte_congr _ (by rw [start.device]) start.guard).trans
+      (SailCodeBytes.init_code_protected initialized accepted other otherMember k hk))
+    b (start.code other otherMember k hk b hb)
 
 theorem sail_block_step {x : JoltInstance SourceInstruction}
     {privateInputs : JoltPrivateInputs} {init : SailJoltState}
@@ -341,10 +366,157 @@ theorem sail_block_step {x : JoltInstance SourceInstruction}
     (js js' : SailJoltState) (inv : JoltRunInvariant x init js)
     (atSource : js.sail.regs.get? Register.nextPC = some source.address)
     (runs : RowsRun expanded.instrs (advance_pc source.address source.is_compressed js) js')
+    (nextEven : ∀ a, js'.sail.regs.get? Register.nextPC = some a → a.getLsbD 0 = false)
     (s : SailState) (tracks : SailTracksJolt js s) :
     ∃ (step : Nat) (b : Bool) (s' : SailState), try_step step false s = .ok b s' ∧
       SailTracksJolt js' s' := by
-  sorry
+  obtain ⟨tMem, tPC, tRegs, tPresent⟩ := tracks
+  have hInit := SailStepStart.init_regs initialized
+  have hl := SailStepStart.init_layout initialized
+  have addressOk := SailCodeBytes.source_address_ok accepted source member
+  simp only [bytecode_address_ok, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at addressOk
+  have even : source.address.getLsbD 0 = false := by
+    simp only [BitVec.getLsbD, Nat.testBit_zero, decide_eq_false_iff_not]
+    omega
+  have fixed : SailStepStart.Fixed init.sail s := by
+    intro r hr
+    have notJolt : r ∉ joltSailRegisters := fun h => hr (List.mem_append_left _ h)
+    have notCsr : r ∉ SailFrame.csrRegisters := fun h => hr (by
+      simp only [SailFrame.csrRegisters, List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with h | h | h | h | h | h | h | h | h | h | h <;> rw [h] <;> decide)
+    rw [tRegs r (fun h => notJolt (by rw [h]; decide)) (fun h => notCsr (by rw [h]; decide))
+      (fun h => notCsr (by rw [h]; decide)), SailBlock.project_of_not_csr js r notCsr]
+    exact inv.regs r notJolt
+  have hb : s.regs.get? Register.mstatus = some (js.vregs JoltISA.mstatusVReg ||| 0x1800#64) := by
+    rw [tRegs _ (by decide) (by decide) (by decide)]
+    simp [System.systemProject, Std.ExtDHashMap.get?_insert]
+  have hpc : s.regs.get? Register.PC = some source.address := tPC.trans atSource
+  have dec := hdecode privateInputs init initialized source (Array.mem_toList_iff.mp member) i isRiscv
+  have hram : ∀ k, init.sail.mem.get? (source.address.toNat + k) ≠ none →
+      SailPlatform.InRam init.jolt_device.memory_layout.ram_size source.address.toNat (k + 1) := by
+    intro k hk
+    have inside := (SailStepStart.init_ram_present initialized _ (by omega)).mp
+      (Option.isSome_iff_ne_none.mpr hk)
+    exact ⟨addressOk.1, by omega⟩
+  have code : ∀ k < (if source.is_compressed then 2 else 4), ∀ v,
+      init.sail.mem.get? (source.address.toNat + k) = some v →
+        s.mem.get? (source.address.toNat + k) = some v := by
+    intro k hk v hv
+    rw [tMem]
+    exact inv.code source member k hk v hv
+  obtain ⟨inc, bits, ast, hm, stepOf⟩ := SailPrelude.try_step_source _ hl init.sail s hInit fixed
+    tPresent _ hb (SailStepStart.mstatus_legal _ inv.mstatus.mstatus_bits) source i dec hpc even
+    hram code
+  let P := Step.preludeState s inc source.address (if source.is_compressed then (2 : Int) else 4)
+  let Q₀ := advance_pc source.address source.is_compressed js
+  let Q : SailJoltState := { Q₀ with sail := P }
+  have presentP : AllRegistersPresent P :=
+    SailPrelude.present_setReg (SailPrelude.present_setReg tPresent _ _) _ _
+  have fixedP : SailStepStart.Fixed init.sail P :=
+    SailPrelude.fixed_setReg (SailPrelude.fixed_setReg fixed _ (by decide) _) _ (by decide) _
+  have ready := SailStepStart.ready hInit fixedP presentP
+  have regsP : ∀ r, r ≠ Register.PC → r ≠ Register.nextPC → r ≠ Register.minstret →
+      r ≠ Register.minstret_increment → P.regs.get? r = (System.systemProject js).regs.get? r :=
+    fun r h1 h2 h3 h4 => (SailBlock.prelude_get? s inc _ _ r h4 h2).trans (tRegs r h1 h3 h4)
+  have synced : SailFrame.Synced Q₀ Q := by
+    refine ⟨fun r hr => ?_, tMem, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    by_cases hPC : r = Register.PC
+    · subst hPC
+      show P.regs.get? Register.PC = (advance_pc source.address source.is_compressed js).sail.regs.get? Register.PC
+      rw [SailBlock.prelude_get? _ _ _ _ _ (by decide) (by decide), hpc]
+      simp only [advance_pc]
+      rw [System.extDHashMap_get?_insert_of_ne _ _ (by decide), Std.ExtDHashMap.get?_insert_self]
+    by_cases hN : r = Register.nextPC
+    · subst hN
+      show P.regs.get? Register.nextPC = (advance_pc source.address source.is_compressed js).sail.regs.get? Register.nextPC
+      simp only [P, Step.preludeState, Step.setReg, advance_pc, Std.ExtDHashMap.get?_insert_self]
+      cases source.is_compressed <;> rfl
+    · rw [regsP r hPC hN (fun h => hr (by rw [h]; decide)) (fun h => hr (by rw [h]; decide)),
+        SailBlock.project_of_not_csr js r hr]
+      simp only [Q₀, advance_pc]
+      rw [System.extDHashMap_get?_insert_of_ne _ _ (Ne.symm hN),
+        System.extDHashMap_get?_insert_of_ne _ _ (Ne.symm hPC)]
+  have linked : System.systemProject Q = Q.sail := SailBlock.linked_of fun r hr h1 h2 =>
+    (regsP r (fun h => absurd (h ▸ hr) (by decide)) (fun h => absurd (h ▸ hr) (by decide)) h1 h2).trans
+      (SailBlock.project_congr (a := js) (b := Q) rfl r (fun n => absurd hr n) h1 h2)
+  obtain ⟨configBuilt, _, _⟩ := initial_state_device x privateInputs init initialized
+  have ctx : SailBundles.Ctx Q :=
+    { step := ready.step
+      linked := linked
+      legal := ⟨inv.mstatus.mstatus_bits, inv.mtvec.mtvec_mode, inv.mepc.mepc_align,
+        inv.reservation.reservation_pair⟩
+      layout := by
+        show SailPlatform.Layout js.jolt_device.memory_layout js.jolt_device.memory_layout.ram_size
+        rw [inv.device]
+        exact hl
+      config := by
+        show ∃ config, MemoryLayout.new config = some js.jolt_device.memory_layout
+        rw [inv.device]
+        exact ⟨_, configBuilt⟩
+      pma := by
+        show P.regs.get? Register.pma_regions = some [ioPmaRegion js.jolt_device.memory_layout,
+          ramPmaRegion js.jolt_device.memory_layout.ram_size]
+        rw [inv.device]
+        exact ready.pma
+      htif := ready.htif
+      mem := by
+        show ∀ a, js.jolt_device.memory_layout.get_lowest_address.toNat ≤ a →
+          a < JoltISA.RAM_START_ADDRESS + js.jolt_device.memory_layout.ram_size →
+          (s.mem.get? a).isSome
+        rw [inv.device, tMem]
+        exact inv.mem }
+  obtain ⟨g', runsG, syncedG⟩ := SailFrame.rowsRun_synced _ _ _ _ runs synced
+  have nextEvenG : ∀ a, g'.sail.regs.get? Register.nextPC = some a → a.getLsbD 0 = false := by
+    intro a ha
+    rw [syncedG.regs _ (by decide)] at ha
+    exact nextEven a ha
+  have expandsI : (SourceInstruction.riscv i).expand = some expanded := isRiscv ▸ expands
+  obtain ⟨h⟩ := SailBundles.bundle i expanded expandsI ctx nextEvenG runsG
+  have presentY := SailBlock.project_present g' (SailBlock.rows_present _ _ _ runsG presentP)
+  have active : (System.systemProject g').regs.get? Register.hart_state =
+      some (HartState.HART_ACTIVE ()) := by
+    rw [SailBlock.project_of_not_csr _ _ (by decide),
+      SailRowFrame.rows_kept _ _ _ runsG _ (by decide)]
+    exact ready.step.active
+  have finish : ∃ (b : Bool) (Y' : SailState), try_step 0 false s = .ok b Y' ∧
+      SailFinish.Finished (System.systemProject g') Y' := by
+    by_cases hE : i = .ECALL
+    · subst hE
+      simp only [RiscvInstruction.SailMatches] at hm
+      subst hm
+      simp only [SourceInstruction.expand, Option.some.injEq] at expandsI
+      subst expandsI
+      have run := SailBridge.program_run runsG (by plain_program)
+      have hpcP : (System.systemProject Q).regs.get? Register.PC = some source.address := by
+        rw [linked]
+        exact (SailBlock.prelude_get? _ _ _ _ _ (by decide) (by decide)).trans hpc
+      have hpriv : (System.systemProject Q).regs.get? Register.cur_privilege =
+          some Privilege.Machine := by
+        rw [linked]
+        exact ready.step.machine
+      obtain ⟨ctl, exec, handler⟩ := SailBlock.ecall_handler (SailBundles.ecallBundle ctx) run
+        source.address hpriv hpcP
+      rw [linked] at exec handler
+      have tryStep := stepOf 0 _ _ exec (fun o e => by cases e)
+      obtain ⟨Y', ran, fin⟩ := SailFinish.trap bits _ _ _ _ _ handler presentY active
+      exact ⟨false, Y', tryStep.trans ran, fin⟩
+    · have notEbreak : i ≠ .EBREAK := by
+        rintro rfl
+        rw [isRiscv] at noHalt
+        simp [SourceInstruction.haltKind?] at noHalt
+      have exec := SailBridge.rows_execute i ast hm hE notEbreak expanded expandsI Q g' linked h runsG
+      rw [linked] at exec
+      have tryStep := stepOf 0 _ _ exec (fun o e => by cases e)
+      obtain ⟨Y', ran, fin⟩ := SailFinish.retire bits _ presentY active
+      exact ⟨false, Y', tryStep.trans ran, fin⟩
+  obtain ⟨b, Y', ran, fin⟩ := finish
+  refine ⟨0, b, Y', ran, ?_, ?_, ?_, fin.present⟩
+  · rw [fin.mem]
+    exact syncedG.mem
+  · rw [fin.pc, SailBlock.project_of_not_csr g' _ (by decide), syncedG.regs _ (by decide)]
+  · intro r h1 h2 h3
+    rw [fin.regs r h1 h2]
+    exact SailBlock.project_congr syncedG.vregs r (fun n => syncedG.regs r n) h2 h3
 
 theorem HonestTrace.block_step {x : JoltInstance SourceInstruction}
     {privateInputs : JoltPrivateInputs} (trace : HonestTrace x privateInputs)
@@ -362,14 +534,25 @@ theorem HonestTrace.block_step {x : JoltInstance SourceInstruction}
   obtain ⟨nextPC, preState⟩ := trace.boundary n row atN startsSource
   rw [preState, ← address, ← compressed] at runs
   rw [← address] at nextPC
+  have nextEven : ∀ a, (trace.stateBefore m).sail.regs.get? Register.nextPC = some a →
+      a.getLsbD 0 = false := by
+    intro a ha
+    rw [(trace.boundary m next atM startsNext).1] at ha
+    obtain rfl := Option.some.inj ha
+    have ok := pc_map_ok_addresses trace.bytecode
+      (accepted_pc_map_ok x trace.bytecode trace.expands trace.accepted) next.rowIndex
+      next.rowIndex.isLt
+    simp only [bytecode_address_ok, Bool.and_eq_true, beq_iff_eq] at ok
+    simp only [Fin.getElem_fin, BitVec.getLsbD, Nat.testBit_zero, decide_eq_false_iff_not]
+    omega
   obtain ⟨step, b, s', stepped, tracksNext⟩ := sail_block_step trace.initialized trace.accepted
-    hdecode source member i isRiscv noHalt expanded expands _ _ inv nextPC runs s tracks
+    hdecode source member i isRiscv noHalt expanded expands _ _ inv nextPC runs nextEven s tracks
   have found := JoltInstance.rowAt_eq trace.bytecode trace.expands
     (accepted_pc_map_ok x trace.bytecode trace.expands trace.accepted) s source member
     (tracks.2.1.trans nextPC)
   refine ⟨m, next, s', later, atM, startsNext, ⟨?_, step, b, stepped⟩, tracksNext,
-    JoltRunInvariant.source_rows trace.initialized trace.accepted source member i isRiscv noHalt
-      expanded expands (inv.after_advance_pc _ _) runs⟩
+    JoltRunInvariant.source_rows trace.initialized trace.accepted source member i isRiscv
+      expanded expands inv runs⟩
   simp only [JoltInstance.haltAt, found, Option.bind_eq_bind, Option.bind_some]
   exact noHalt
 

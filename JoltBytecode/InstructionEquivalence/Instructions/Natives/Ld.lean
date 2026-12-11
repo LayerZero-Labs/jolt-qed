@@ -286,6 +286,7 @@ theorem ldInstr_eq_sail
     have hload_pmp : Assumptions.LoadPmpOk ea 8 js.sail := by
       have hsub : Assumptions.LoadPmpOk (base + BitVec.ofNat 64 offset) 8 js.sail :=
         h.load_pmp.subaccess (offset := offset) (accessWidth := 8) (hpositive := by omega) hoff
+          (haligned := by rw [hoff_eq])
       simpa [base, haddr] using hsub
     have hread_mmio : Assumptions.NotReadableMmio ea 8 js.sail := by
       have hsub :

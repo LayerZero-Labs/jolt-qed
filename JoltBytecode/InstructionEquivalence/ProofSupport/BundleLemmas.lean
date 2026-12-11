@@ -131,7 +131,9 @@ theorem StoreProgramEqSailAssumptions.storeAccessFacts
     (width : Nat) (hpositive : 0 < width)
     (hfits :
       (load_effective_address h.rs1_val imm &&& (7 : BitVec 64)).toNat +
-        width ≤ 8) :
+        width ≤ 8)
+    (hdvd : width ∣ 8)
+    (haligned : (load_effective_address h.rs1_val imm &&& (7 : BitVec 64)).toNat % width = 0) :
     StoreAccessFacts imm rs2 rs1 js storeWidth h width := by
   let ea := load_effective_address h.rs1_val imm
   let base := compute_aligned_dword_base_address h.rs1_val imm
@@ -179,7 +181,7 @@ theorem StoreProgramEqSailAssumptions.storeAccessFacts
   · have hsub :
         Assumptions.StorePmpOk (base + BitVec.ofNat 64 offset) width js.sail := by
       simpa [base] using h.store_pmp.subaccess
-        (offset := offset) (accessWidth := width) hpositive hfits'
+        (offset := offset) (accessWidth := width) hpositive hfits' hdvd haligned
     simpa [haddr] using hsub
   · have hsub :
         Assumptions.NotWritableMmio (base + BitVec.ofNat 64 offset) width js.sail := by

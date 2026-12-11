@@ -389,9 +389,13 @@ theorem swProgram_eq_sail (imm : BitVec 12) (rs2 rs1 : regidx)
     have hstore_fits : offset + 4 ≤ 8 := by
       have hcases := write_word_offset_cases ea (by simpa [ea] using halign)
       rcases hcases with h0 | h4 <;> omega
+    have hstore_aligned : offset % 4 = 0 := by
+      have hcases := write_word_offset_cases ea (by simpa [ea] using halign)
+      rcases hcases with h0 | h4 <;> omega
     have hstore_access :=
       StoreProgramEqSailAssumptions.storeAccessFacts h 4 (by decide)
-        (by simpa [ea, offset] using hstore_fits)
+        (by simpa [ea, offset] using hstore_fits) (by decide)
+        (by simpa [ea, offset] using hstore_aligned)
     have hwrite_word :
         vmem_write rs1 (sign_extend (m := 64) imm) 4
           (Sail.BitVec.extractLsb h.rs2_val 31 0)

@@ -109,6 +109,7 @@ structure LoadPmpOkWindow
     (base : BitVec 64) (width : Nat) (s : SailState) : Prop where
   ok :
     ∀ offset accessWidth : Nat, 0 < accessWidth → offset + accessWidth ≤ width →
+      accessWidth ∣ width → offset % accessWidth = 0 →
       LoadPmpOk (base + BitVec.ofNat 64 offset) accessWidth s
 
 /-- Machine-mode PMP accepts a data store to `addr` for `width` bytes.
@@ -127,6 +128,7 @@ structure StorePmpOkWindow
     (base : BitVec 64) (width : Nat) (s : SailState) : Prop where
   ok :
     ∀ offset accessWidth : Nat, 0 < accessWidth → offset + accessWidth ≤ width →
+      accessWidth ∣ width → offset % accessWidth = 0 →
       StorePmpOk (base + BitVec.ofNat 64 offset) accessWidth s
 
 /-- Machine-mode PMP accepts an AMO at `addr` for `width` bytes.
@@ -146,6 +148,7 @@ structure AtomicPmpOkWindow
     (op : amoop) (base : BitVec 64) (width : Nat) (s : SailState) : Prop where
   ok :
     ∀ offset accessWidth : Nat, 0 < accessWidth → offset + accessWidth ≤ width →
+      accessWidth ∣ width → offset % accessWidth = 0 →
       AtomicPmpOk op (base + BitVec.ofNat 64 offset) accessWidth s
 
 abbrev LoadReservedPmpOk (addr : BitVec 64) (width : Nat) (s : SailState) : Prop :=

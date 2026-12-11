@@ -184,6 +184,10 @@ theorem amo_word_program_eq_sail
     have hpmp : Assumptions.AtomicPmpOk op addr 4 js.sail := by
       rw [← haddr]
       exact h.atomic_pmp.subaccess (offset := offset) (accessWidth := 4) (by decide) hoff
+        (haligned := by
+          rcases write_word_offset_cases addr halign with hzero | hfour
+          · simp only [offset, hzero]
+          · simp only [offset, hfour])
     have hread : Assumptions.NotReadableMmio addr 4 js.sail := by
       rw [← haddr]
       exact h.not_readable_mmio.subaccess (offset := offset) (accessWidth := 4) (by decide) hoff
