@@ -26,11 +26,11 @@ theorem JoltInstance.sail_soundness
     [Field F]
     (joltField : JoltField F)
     (x : JoltInstance SourceInstruction)
-    (privateInputs : JoltPrivateInputs)
+    (untrustedAdvice : Nat → F)
     (witness : WitnessType F params)
-    (satisfied : JoltConstraints.AllConstraints x privateInputs witness)
+    (satisfied : JoltConstraints.AllConstraints x untrustedAdvice witness)
     ---- These are needed for SAIL soundness
     (hprogram : x.RiscvAndSuccessOnly)
     (hdecode : x.SailDecodesProgram) :
     x.InSailLanguage :=
-  x.inSailLanguage_of_inLanguage hprogram hdecode (JoltInstance.soundness joltField x privateInputs witness satisfied)
+  x.inSailLanguage_of_inLanguage hprogram hdecode (JoltInstance.soundness joltField x untrustedAdvice witness satisfied)
