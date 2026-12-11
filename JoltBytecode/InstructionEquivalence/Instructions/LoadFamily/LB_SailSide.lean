@@ -75,7 +75,7 @@ theorem byte_load_pmp_ok
       (offset :=
         (load_effective_address h.rs1_val imm &&& (7 : BitVec 64)).toNat)
       (accessWidth := 1) (hpositive := by omega)
-      (byte_offset_fits h.rs1_val imm)
+      (byte_offset_fits h.rs1_val imm) (haligned := Nat.mod_one _)
 
 /-- The enclosing Jolt non-MMIO window contains Sail's byte-sized access. -/
 theorem byte_not_readable_mmio

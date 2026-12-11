@@ -109,6 +109,7 @@ structure LoadPmpOkWindow
     (base : BitVec 64) (width : Nat) (s : SailState) : Prop where
   ok :
     ∀ offset accessWidth : Nat, 0 < accessWidth → offset + accessWidth ≤ width →
+      accessWidth ∣ width → offset % accessWidth = 0 →
       LoadPmpOk (base + BitVec.ofNat 64 offset) accessWidth s
 
 /-- Machine-mode PMP accepts a data store to `addr` for `width` bytes.
@@ -127,6 +128,7 @@ structure StorePmpOkWindow
     (base : BitVec 64) (width : Nat) (s : SailState) : Prop where
   ok :
     ∀ offset accessWidth : Nat, 0 < accessWidth → offset + accessWidth ≤ width →
+      accessWidth ∣ width → offset % accessWidth = 0 →
       StorePmpOk (base + BitVec.ofNat 64 offset) accessWidth s
 
 /-- Machine-mode PMP accepts an AMO at `addr` for `width` bytes.
@@ -146,6 +148,7 @@ structure AtomicPmpOkWindow
     (op : amoop) (base : BitVec 64) (width : Nat) (s : SailState) : Prop where
   ok :
     ∀ offset accessWidth : Nat, 0 < accessWidth → offset + accessWidth ≤ width →
+      accessWidth ∣ width → offset % accessWidth = 0 →
       AtomicPmpOk op (base + BitVec.ofNat 64 offset) accessWidth s
 
 abbrev LoadReservedPmpOk (addr : BitVec 64) (width : Nat) (s : SailState) : Prop :=
@@ -168,9 +171,6 @@ proofs using this predicate are intentionally about the ordinary RAM path, not
 device I/O.
 -/
 structure NotReadableMmio (addr : BitVec 64) (width : Nat) (s : SailState) : Prop where
-  -- Rust: [device/RAM split](/Users/ari.biswas/Work-with-A16z/jolt/tracer/src/emulator/mmu.rs:523).
-  -- Excluding Sail's devices alone does not exclude Jolt's device address region.
-  ram : JoltISA.RAM_START_ADDRESS ≤ addr.toNat
   sail : within_mmio_readable (physaddr.Physaddr addr) width s = .ok false s
 
 /-- Every explicit sub-load inside a memory window avoids readable MMIO. -/
@@ -189,8 +189,6 @@ proofs using this predicate are intentionally about the ordinary RAM path, not
 device I/O.
 -/
 structure NotWritableMmio (addr : BitVec 64) (width : Nat) (s : SailState) : Prop where
-  -- The ordinary-RAM equivalence proofs exclude both Jolt and Sail devices.
-  ram : JoltISA.RAM_START_ADDRESS ≤ addr.toNat
   sail : within_mmio_writable (physaddr.Physaddr addr) width s = .ok false s
 
 /-- Every explicit sub-store inside a memory window avoids writable MMIO. -/
@@ -205,27 +203,51 @@ structure NotWritableMmioWindow
 -- ============================================================================
 
 structure JoltRamLoadOk (addr : BitVec 64) (js : SailJoltState) : Prop where
+  ram : JoltISA.RAM_START_ADDRESS ≤ addr.toNat
   below_backing_end : addr.toNat < JoltISA.Mmu.ram_backing_end js.jolt_device
 
 structure JoltRamStoreOk (addr : BitVec 64) (js : SailJoltState)
     (value : BitVec 64) (width : Nat) : Prop where
+  ram : JoltISA.RAM_START_ADDRESS ≤ addr.toNat
   below_backing_end : addr.toNat < JoltISA.Mmu.ram_backing_end js.jolt_device
+  preserves_protected : JoltISA.Mmu.assert_write_protected_store js addr.toNat value width = true
+
+structure JoltLoadAddressOk (addr : BitVec 64) (js : SailJoltState) : Prop where
+  in_ram_or_io :
+    if addr.toNat < JoltISA.RAM_START_ADDRESS then
+      ∀ k < 8, js.jolt_device.readable (addr.toNat + k) = true ∧
+        JoltISA.Mmu.unsupported_load (addr.toNat + k) = false
+    else addr.toNat < JoltISA.Mmu.ram_backing_end js.jolt_device
+
+-- Jolt address regions MUST start at multiples of 8 as per rust code (common/src/jolt_device.rs, MemoryLayout::try_new).
+def RegionsWordAligned (layout : MemoryLayout) : Prop :=
+  layout.input_start.toNat % 8 = 0 ∧ layout.trusted_advice_start.toNat % 8 = 0 ∧
+    layout.untrusted_advice_start.toNat % 8 = 0
+
+structure JoltStoreAddressOk (addr : BitVec 64) (js : SailJoltState)
+    (value : BitVec 64) (width : Nat) : Prop where
+  in_ram_or_io :
+    if addr.toNat < JoltISA.RAM_START_ADDRESS then
+      (∀ k < 8, js.jolt_device.readable (addr.toNat + k) = true ∧
+        JoltISA.Mmu.unsupported_store (addr.toNat + k) = false) ∧
+      RegionsWordAligned js.jolt_device.memory_layout
+    else addr.toNat < JoltISA.Mmu.ram_backing_end js.jolt_device
   preserves_protected : JoltISA.Mmu.assert_write_protected_store js addr.toNat value width = true
 
 structure JoltStoreOk (ea rs2_val : BitVec 64) (width : Nat) (js : SailJoltState) : Prop where
   ram_store :
-    JoltRamStoreOk (ea &&& -8) js
+    JoltStoreAddressOk (ea &&& -8) js
       (JoltISA.storeDwordValue width ea
         (JoltISA.Mmu.ram_doubleword js.sail.mem (ea &&& -8).toNat) rs2_val) 8
 
 structure JoltAmoDwordStoreOk (op : amoop) (ea rs2_val : BitVec 64) (js : SailJoltState) : Prop where
   ram_store :
-    JoltRamStoreOk ea js
+    JoltStoreAddressOk ea js
       (JoltISA.amoDwordStoreValue op (JoltISA.Mmu.ram_doubleword js.sail.mem ea.toNat) rs2_val) 8
 
 structure JoltAmoWordStoreOk (op : amoop) (ea rs2_val : BitVec 64) (js : SailJoltState) : Prop where
   ram_store :
-    JoltRamStoreOk (ea &&& -8) js
+    JoltStoreAddressOk (ea &&& -8) js
       (JoltISA.amoWordStoreValue op ea
         (JoltISA.Mmu.ram_doubleword js.sail.mem (ea &&& -8).toNat) rs2_val) 8
 
@@ -384,6 +406,9 @@ export Assumptions (
   NotWritableMmioWindow
   JoltRamLoadOk
   JoltRamStoreOk
+  JoltLoadAddressOk
+  RegionsWordAligned
+  JoltStoreAddressOk
 )
 
 end

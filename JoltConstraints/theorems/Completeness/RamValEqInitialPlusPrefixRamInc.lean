@@ -22,7 +22,7 @@ theorem honestWitness_ramValEqInitialPlusPrefixRamInc
     (_traceFits : params.ProverPaddedFor trace.rows.size)
     (_bytecodeDomain : params.BytecodeDomainFor trace.bytecode.size)
     (validAccesses : ramAccessesValid trace)
-    : ramValEqInitialPlusPrefixRamInc (TraceWitness.initialRamWord trace)
+    : ramValEqInitialPlusPrefixRamInc (ramInitialValue (TraceWitness.initialRamWord trace))
       (HonestTrace.honestWitness (F := F) params trace) := by
   intro address cycle
   change HonestWitness.RamVal (F := F) params trace address cycle =

@@ -84,11 +84,9 @@ theorem lrRows_eq_execute (double : Bool) (aq rl : Bool) (rd rs1 : regidx)
   have hmmio : Assumptions.NotReadableMmio h.rs1_val (if double then 8 else 4) js.sail := by
     rw [← heq]
     exact h.not_readable_mmio.subaccess (by cases double <;> decide) hfits
-  have hbase : Assumptions.NotReadableMmio (reservationBase double h.rs1_val) 8 js.sail := by
-    simpa using h.not_readable_mmio.subaccess (offset := 0) (accessWidth := 8) (by decide) (by decide)
   have ha0 : h.rs1_val ≠ 0#64 := by
     intro hz
-    have hr := hmmio.ram
+    have hr := ram_le_of_reservationBase h.jolt_ram
     simp [hz, JoltISA.RAM_START_ADDRESS] at hr
   obtain ⟨value, hmem, hvalue⟩ := reservation_read_value double h.rs1_val js.sail
     h.cur_privilege h.mstatus_mprv h.aligned.aligned
@@ -108,8 +106,7 @@ theorem lrRows_eq_execute (double : Bool) (aq rl : Bool) (rd rs1 : regidx)
     (by cases double <;> decide) hmis hsplit
     (reservation_translate _ rfl _ _ h.cur_privilege h.mstatus_mprv) hmem
   have hsource := reservation_vmem_read_source rs1 h.rs1_val _ js.sail _ _ h.rs1_read hread
-  rw [lrRows_spec double rd rs1 js h.rs1_val h.rs1_read h.aligned.aligned
-    hmmio.ram hbase.ram (JoltISA.Mmu.effective_address_ok_of_load hbase.ram h.jolt_ram),
+  rw [lrRows_spec double rd rs1 js h.rs1_val h.rs1_read h.aligned.aligned h.jolt_ram,
     systemProject_withReservation, hp, execute_LOADRES_flags]
   have hwidth : ((if double then 8 else 4 : Nat) ≤b LeanRV64D.Functions.xlen_bytes) = true := by
     cases double <;> decide

@@ -84,9 +84,8 @@ For example, a failed SC.W merges the old signed word back into its original lan
 theorem scwProgram_spec (rd rs1 rs2 : regidx) (js : SailJoltState) (addr src : BitVec 64)
     (hr1 : rX_bits rs1 js.sail = .ok addr js.sail)
     (hr2 : rX_bits rs2 js.sail = .ok src js.sail)
-    (ha : addr &&& 3#64 = 0#64) (hram : JoltISA.RAM_START_ADDRESS ≤ addr.toNat)
-    (hbase : JoltISA.RAM_START_ADDRESS ≤ (amoWordBase addr).toNat)
-    (hl : JoltISA.Mmu.effective_address_ok js.jolt_device (amoWordBase addr).toNat false = true)
+    (ha : addr &&& 3#64 = 0#64) (hload : Assumptions.JoltRamLoadOk (amoWordBase addr) js)
+    (hpresent : MemBytesPresentAt js.sail (amoWordBase addr) 8)
     (hs : Assumptions.JoltRamStoreOk (amoWordBase addr) js
       (AtomicFamily.amoWordLaneMerged addr
         (JoltISA.Mmu.ram_doubleword js.sail.mem (amoWordBase addr).toNat)
@@ -123,7 +122,8 @@ theorem scwProgram_spec (rd rs1 rs2 : regidx) (js : SailJoltState) (addr src : B
   let statusState := NativeDispatch.afterDst stored rd (if success then 0#64 else 1#64)
   let final := scCleared false statusState
   obtain ⟨hf, hd, hm, hfd, hfl, hdl⟩ := scScratch_facts rd
-  have hcheck := reservationRamCheck_run flag rs1 js addr hf hr1 hram
+  have hcheck := reservationRamCheck_run flag rs1 js addr hf hr1
+    (ram_le_of_reservationBase (double := false) hload)
   have hvres : checked.vregs 32#7 = js.vregs 32#7 := by
     cases hb : JoltISA.isX0 rd <;> simp [checked, flag, scScratch, hb, stateAfterVRegWrite]
   have hcompare : JoltISA.Program.Run (scCompareRows flag 32#7 rs1) checked compared := by
@@ -135,9 +135,9 @@ theorem scwProgram_spec (rd rs1 rs2 : regidx) (js : SailJoltState) (addr src : B
   have hload (state : SailJoltState) (hsa : state.sail = js.sail) (hdev : state.jolt_device = js.jolt_device) :
       JoltISA.Mmu.load_doubleword (amoWordBase addr) state = .ok (.Ok original) state := by
     have hlegal : JoltISA.Mmu.effective_address_ok state.jolt_device (amoWordBase addr).toNat false = true := by
-      rw [hdev]; exact hl
+      rw [hdev]; exact JoltISA.Mmu.effective_address_ok_of_ramLoad hload
     have h := JoltISA.Mmu.load_doubleword_ram state (amoWordBase addr)
-      (AtomicFamily.amo_word_base_aligned addr) hbase hlegal
+      (AtomicFamily.amo_word_base_aligned addr) hload.ram hlegal
     simpa only [hsa] using h
   have hpre : JoltISA.Program.Run (JoltISA.amoPre64ProgramWithScratch rs1 flag dword lane
       (.done RETIRE_SUCCESS)) flagged extracted :=
@@ -171,7 +171,8 @@ theorem scwProgram_spec (rd rs1 rs2 : regidx) (js : SailJoltState) (addr src : B
   have hmerge : JoltISA.Program.Run (JoltISA.laneWindowMerge .word (.vreg flag) (.vreg dword)
       (.xreg rs1) 0 (.vreg 33#7) (ExceptionType.E_SAMO_Addr_Align ()) (.done RETIRE_SUCCESS)) opened stored := by
     apply AtomicFamily.amo_word_lane_merge_run rs1 flag dword (.vreg 33#7) opened addr original choice hr1
-      _ _ hval hf hd hfd ha (AtomicFamily.amo_word_base_aligned addr) hbase (hs.transfer rfl rfl rfl)
+      _ _ hval hf hd hfd ha (AtomicFamily.amo_word_base_aligned addr)
+      (hs.toStoreAddressOk.transfer rfl rfl rfl) hpresent
     · simp [opened, stateAfterVRegWrite, hfd']
     · simp [opened, stateAfterVRegWrite]
   have hstatus : (JoltISA.execInstr (JoltISA.Encoded.XORI (JoltISA.sideEffectingRdZeroDst rd)

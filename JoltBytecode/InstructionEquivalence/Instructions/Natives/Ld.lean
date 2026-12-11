@@ -28,21 +28,19 @@ theorem ldNative_x0_run_from_memory_read
     (hread :
       vmem_read_addr (Virtaddr (baseValue + sign_extend (m := 64) imm)) 0 8
         (Load Data) false false false js.sail = .ok (Ok loaded) js.sail)
-    (h_ram : JoltISA.RAM_START_ADDRESS ≤
-      (baseValue + sign_extend (m := 64) imm).toNat)
     (hpriv : Assumptions.CurPrivilegeMachine js.sail)
     (hmprv : Assumptions.MstatusMprvZero js.sail)
     (hbytes : MemBytesPresentAt js.sail (baseValue + sign_extend (m := 64) imm) 8)
     (hpmp : Assumptions.LoadPmpOk (baseValue + sign_extend (m := 64) imm) 8 js.sail)
     (hmmio : Assumptions.NotReadableMmio (baseValue + sign_extend (m := 64) imm) 8 js.sail)
-    (hjolt : Assumptions.JoltRamLoadOk (baseValue + sign_extend (m := 64) imm) js) :
+    (hjolt : Assumptions.JoltLoadAddressOk (baseValue + sign_extend (m := 64) imm) js) :
     (JoltISA.execInstr (JoltISA.ldNativeInstr (regidx.Regidx 0) rs1 imm)).run js =
       .ok RETIRE_SUCCESS
         { js with vregs := fun r =>
             if r = JoltISA.rdZeroRewriteVReg then loaded else js.vregs r } := by
   exact JoltISA.ld_run_vreg_xreg_from_memory_read
     JoltISA.rdZeroRewriteVReg rs1 imm js baseValue loaded hbase h_align hread
-    (by unfold WritableVReg JoltISA.rdZeroRewriteVReg; decide) h_ram
+    (by unfold WritableVReg JoltISA.rdZeroRewriteVReg; decide)
     hpriv hmprv hbytes hpmp hmmio hjolt
 
 private theorem sign_extend_64_eq_self (value : BitVec 64) :
@@ -150,13 +148,12 @@ private theorem ldJolt_aligned_reduces (imm : BitVec 12) (rs1 rd : regidx)
         (Load Data) false false false js.sail =
         .ok (Ok loaded) js.sail)
     (hlinked : LinkedCSRs js)
-    (h_ram : JoltISA.RAM_START_ADDRESS ≤ (load_effective_address val imm).toNat)
     (hpriv : Assumptions.CurPrivilegeMachine js.sail)
     (hmprv : Assumptions.MstatusMprvZero js.sail)
     (hbytes : MemBytesPresentAt js.sail (load_effective_address val imm) 8)
     (hpmp : Assumptions.LoadPmpOk (load_effective_address val imm) 8 js.sail)
     (hmmio : Assumptions.NotReadableMmio (load_effective_address val imm) 8 js.sail)
-    (hjolt : Assumptions.JoltRamLoadOk (load_effective_address val imm) js) :
+    (hjolt : Assumptions.JoltLoadAddressOk (load_effective_address val imm) js) :
     System.systemProjectResult
       ((JoltISA.execInstr (JoltISA.ldNativeInstr rd rs1 imm)).run js) =
     .ok RETIRE_SUCCESS (stateAfterWrite js.sail rd loaded) := by
@@ -166,8 +163,7 @@ private theorem ldJolt_aligned_reduces (imm : BitVec 12) (rs1 rd : regidx)
     simpa [load_effective_address, Memory.effectiveAddr12] using h_align)]
   simp only [EStateM.bind]
   rw [JoltISA.Mmu.load_doubleword_eq_sail js _ hpriv hmprv
-    (aligned_dword_access_of_align _ h_align) hbytes hpmp hmmio
-    (JoltISA.Mmu.effective_address_ok_of_load h_ram hjolt)]
+    (aligned_dword_access_of_align _ h_align) hbytes hpmp hmmio hjolt]
   unfold liftSail
   simp only [hread, EStateM.bind]
   by_cases hx0 : JoltISA.isX0 rd = true
@@ -290,6 +286,7 @@ theorem ldInstr_eq_sail
     have hload_pmp : Assumptions.LoadPmpOk ea 8 js.sail := by
       have hsub : Assumptions.LoadPmpOk (base + BitVec.ofNat 64 offset) 8 js.sail :=
         h.load_pmp.subaccess (offset := offset) (accessWidth := 8) (hpositive := by omega) hoff
+          (haligned := by rw [hoff_eq])
       simpa [base, haddr] using hsub
     have hread_mmio : Assumptions.NotReadableMmio ea 8 js.sail := by
       have hsub :
@@ -304,7 +301,7 @@ theorem ldInstr_eq_sail
     rw [ldJolt_aligned_reduces imm rs1 rd js h.rs1_val
       (loaded_dword_at js.sail ea hbytes haligned.no_ovf)
       h.rs1_read (by simpa [ea] using h_align)
-      (by simpa [ea] using hread) h.linkedCSRs hread_mmio.ram
+      (by simpa [ea] using hread) h.linkedCSRs
       h.cur_privilege h.mstatus_mprv hbytes hload_pmp hread_mmio
       (by
         have hbase_eq : base = ea := by simpa [hoff_eq] using haddr
