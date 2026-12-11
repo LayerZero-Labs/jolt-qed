@@ -1,8 +1,8 @@
 ---
 title: Jolt model in Lean, open issues
-updated: 2026-12-07
+updated: 2026-12-11
 rust: 504dd78a2e99b1e2e641ab523e9258a45f086350
-lean_head: 85652fdb
+lean_head: b3928346
 ---
 
 # Open issues
@@ -29,9 +29,9 @@ The current migration also models the shared-memory and halt-end changes at `ff6
 The previous pin was `5def437f`.
 Older findings below keep the revision at which they were established.
 
-The completeness theorem is `JoltInstance.completeness` (`theorems/Completeness/completeness.lean`): for every instance and every honest trace that meets the three conditions of `JoltInstance.InLanguage` (`language.lean`) with Jolt's prover config `config`, and whose maximum padded trace length is at most `2^63`, the honest witness at Jolt's own sizes (`HonestTrace.witness_params`) satisfies `AllConstraints`.
-The earlier existential form, some private inputs and some witness, is `JoltInstance.completeness_someWitness`, proved from it by unpacking `InLanguage`.
-Its workhorse is `HonestTrace.allConstraints_prover_sizes` (`theorems/Completeness/All.lean`).
+The completeness theorem is `JoltInstance.completeness` (`theorems/Completeness/completeness.lean`): for every instance and every honest trace that meets the three conditions of `JoltInstance.InLanguage` (`language.lean`) with Jolt's prover config `config`, and whose maximum padded trace length is at most `2^63`, the honest witness at Jolt's own sizes (`HonestTrace.witness_params`) satisfies `AllConstraints`, with the words of the untrusted-advice block of the run's initial RAM as the committed words (`adviceBlockWords`).
+The earlier existential form, some committed untrusted-advice words and some witness, is `JoltInstance.completeness_someWitness`, proved from it by unpacking `InLanguage`.
+Its workhorse is `HonestTrace.allConstraintsOnBytes_prover_sizes` (`theorems/Completeness/All.lean`), and `allConstraints_of_onBytes` (`theorems/untrusted_advice_block.lean`) turns its byte relation into `AllConstraints`.
 `Trace.prover_config` models Jolt's checked sizing policy, and `HonestTrace.witness_params` takes its trace length and RAM size.
 The models of Jolt's prover RAM size (`ProverConfig.checkedRamSize`) and Jolt's verifier maximum (`VerifierSizes.maxRamSize`) follow [a16z/jolt#2250](https://github.com/a16z/jolt/pull/2250), which made the fix that #1951 item 4 proposes, `touched + 1` and `div_ceil(8)`, so `HonestTrace.prover_config_holds_highest_slot` is proved; see `reports/2026-11-03-ram-k-fix-experiment.md`.
 
@@ -41,11 +41,16 @@ The SDK's `field_to_limbs!` and `field_from_limbs!` conversions emit `0x7B` inst
 A guest containing these instructions is outside the theorems' scope by construction.
 This restriction is recorded in [`expansion_helpers.lean`](../translation/expansion_helpers.lean); it is not an additional premise or a verifier check.
 
-`AllConstraints joltInstance privateInputs witness` binds the constraint data to the instance through `ConstraintContext` (`constraint_context.lean`).
-Bytecode, initial RAM, public I/O and the entry slot cannot be chosen independently of these inputs.
-Trusted advice is part of the instance; Jolt's verifier holds a commitment to it, and we model its contents directly.
-Untrusted advice is prover-chosen.
+`AllConstraints joltInstance untrustedAdvice witness` binds the constraint data to the instance through `ConstraintContext` (`constraint_context.lean`).
+Bytecode, initial RAM outside the untrusted-advice block, public I/O and the entry slot cannot be chosen independently of the instance.
+Untrusted advice is prover-chosen, and Jolt's verifier holds only a commitment to it, so `untrustedAdvice index` is an arbitrary field element.
+It is the initial value of word `index` of the untrusted-advice block (`committedInitialValue`), as in `ram_val_check_advice_block` (`crates/jolt-verifier/src/stages/stage4/ram_val_check.rs`).
+The block starts at the remapped word of `untrusted_advice_start` and holds `max_untrusted_advice_size / 8` words.
+Trusted advice is part of the instance.
+Jolt's verifier also holds a commitment to it, and we model its contents as packed bytes.
 Both contribute to initial RAM without being public I/O.
+The soundness proof goes through the byte relation `AllConstraintsOnBytes`, where the untrusted advice is bytes as Jolt's tracer receives them.
+`JoltConstraints.Soundness.UntrustedAdvice.allConstraintsOnBytes_of_allConstraints` reduces `AllConstraints` to it.
 The context also checks the instance's input/output sizes and lowest address, the padded trace length, the bytecode domain, and the verifier's RAM bounds.
 `ConstraintEquations` is the underlying equation bundle over those data.
 
@@ -89,7 +94,7 @@ Premises or fields of the final theorems, with their source or reason.
 | A program is never empty: its memory image loads at least one byte | No longer an assumption: `HonestTrace.prover_config_image_nonempty` derives `Rv64ProgramImage.ImageNonempty`. Jolt's prover at `ff6fc6568` rejects an empty trace (`TraceDoesNotEndInHalt` in `derive_from_dimensions`), and a program with an instruction loads that instruction's bytes (the image field `Rv64ProgramImage.instruction_loaded`) | a16z, by phone, 2026-10-08. At the earlier revision Jolt's prover traced an empty ELF, picked `ram_K = 4`, and only Jolt's verifier rejected that size (`bug-report/verifier-ram-minimum/`). `JoltInstance.CompletenessAssumptions`, which held only this field, was removed on 2026-11-25 |
 | A program does not change its own code ([#1952](https://github.com/a16z/jolt/issues/1952)) | OPEN: Jolt's tracer at `504dd78a2` rejects every store that changes a code byte (`assert_write_protected_store`), but the proof that the code stays intact belongs to the whole-run proof, which is not yet in this tree | a16z, 2026-10-07. The unused premise `codeUnchanged` was removed from soundness on 2026-11-03 with Ari's approval |
 | A run uses no RAM 2 GiB or more above `RAM_START` (`bug-report/final-ram-over-2gib/`) | No longer an assumption: a16z/jolt#2509 (in `ff6fc6568`) removed the branch of `final_ram_state` that filed bytes 2 GiB or more above `RAM_START` at the wrong address, and `TraceWitness.finalRamWord` models the fixed code, which puts every byte at its own address | a16z, 2026-10-07 |
-| The maximum padded trace length is at most `2^63` | Completeness premise `setupSized` (`JoltInstance.completeness`, `JoltInstance.completeness_someWitness`, `HonestTrace.allConstraints_prover_sizes`) | Added on 2026-11-25, when `VerifierSizes.dorySetupLogN` became `Option`. Jolt's default Dory setup (`setup_total_vars`, `crates/jolt-prover/src/dory/preprocessing.rs:196-210`) rounds the maximum with `next_power_of_two`, which overflows `usize` above `2^63`; there is then no setup, and `JoltInstance.one_hot_fits_setup` fails. Soundness needs no such premise |
+| The maximum padded trace length is at most `2^63` | Completeness premise `setupSized` (`JoltInstance.completeness`, `JoltInstance.completeness_someWitness`, `HonestTrace.allConstraintsOnBytes_prover_sizes`) | Added on 2026-11-25, when `VerifierSizes.dorySetupLogN` became `Option`. Jolt's default Dory setup (`setup_total_vars`, `crates/jolt-prover/src/dory/preprocessing.rs:196-210`) rounds the maximum with `next_power_of_two`, which overflows `usize` above `2^63`; there is then no setup, and `JoltInstance.one_hot_fits_setup` fails. Soundness needs no such premise |
 | No spoil assert fails | `Trace.SpoilAssertsPass`, part of `JoltInstance.InLanguage` | Part of L, not a premise (Ari, 2026-10-15): a spoiled run is meant to have no proof (`jolt-platform/src/spoil.rs`) |
 | The prover's sizing succeeds (`derive_from_dimensions`) | `(trace.prover_config joltInstance).isSome`, part of `JoltInstance.InLanguage` | Part of L, not a premise (Ari, 2026-10-15): Jolt's prover refuses other traces (`ProverConfig::derive_from_dimensions`). Jolt's prover can still refuse a trace that passes sizing: stage 0 returns `ProverError::Unsupported` when an advice grid is wider than the main commitment grid (`crates/jolt-prover/src/dory/stages/stage0.rs:134-156`). `InLanguage` does not include that guard. `JoltInstance.completeness` takes the accepted config `config` and uses Jolt's sizes, modeled with the fix of [#1951](https://github.com/a16z/jolt/issues/1951) item 4 from [a16z/jolt#2250](https://github.com/a16z/jolt/pull/2250) |
 
@@ -107,6 +112,8 @@ Jolt's prover rejects an empty trace, every trace row runs a row of the expanded
 On 2026-10-23, `lake build JoltBytecode JoltConstraints` passed (8,832 jobs) and `#print axioms JoltInstance.soundness` listed only `propext`, `sys_enable_experimental_extensions`, `Classical.choice` and `Quot.sound`.
 On 2026-11-03, with the Step 4 changes on top of `e299498`, `lake build JoltConstraints` passed against the migrated model (8,837 jobs), and `#print axioms JoltInstance.soundness` lists the same four axioms and no `sorryAx`.
 No soundness proof has a `sorry`, and no blocker lemma was staged.
+Since 2026-12-11 `JoltInstance.soundness` takes the untrusted-advice words as field elements.
+It is proved from `JoltInstance.soundness_onBytes` through `allConstraintsOnBytes_of_allConstraints` (`theorems/Soundness/UntrustedAdvice/Bytes.lean`), with no `sorry` and no `bv_decide`.
 Since the Sail model was regenerated with the Jolt hart patch, `sys_enable_experimental_extensions` is a definition, not an axiom, and `#print axioms JoltInstance.soundness` lists only `propext`, `Classical.choice` and `Quot.sound`.
 The proof's structure is in `methods/soundness.md`, "The argument in brief".
 See the [Step 4 report](../../reports/2026-11-03-constraints-migration-soundness.md).
@@ -171,11 +178,15 @@ Step 5 restates `JoltInstance.completeness` at Jolt's own sizes and adapts every
 
 ## Gaps in our model
 
-- **Advice words in initial RAM.** Lean builds untrusted advice from bytes, and every advice word in initial RAM is therefore a 64-bit value. Jolt's verifier takes those words from a committed polynomial and does not range-check them.
-  The soundness hypothesis is therefore stronger than Jolt's check: the theorems say nothing about a proof whose committed advice holds a word of `2^64` or more.
-  Trusted advice has the same gap, because Lean also models its contents as bytes.
-  The 2026-10-29 report (finding 1) suggested that LD followed by MULHU could turn such a word into a false claim. The constraints block that attack at `ff6fc6568`: LD carries `RightOperandIsRdWriteValue` (`crates/jolt-riscv/src/instructions/i/ld.rs:1-8`). Constraint (11) therefore makes the loaded value the right lookup operand, and constraint (41) bounds that operand below `2^64` through the instruction read-RAF.
-  Closing the gap still needs either a proof that no satisfying witness reads an out-of-range advice word, or a model of advice words as field elements, which changes a core definition and waits for Ari.
+- **Advice words in initial RAM (untrusted advice resolved, trusted advice open).** Jolt's verifier takes the advice words from a committed polynomial and does not range-check them.
+  Since 2026-12-11 (Quang Dao's PR #75, ported in `b3928346`), `AllConstraints` takes the untrusted-advice words as field elements, so a committed word may be `2^64` or more.
+  The soundness proof shows that no satisfying witness reads or writes an untrusted-advice word outside the 64-bit range.
+  A load reads a range-checked doubleword. LD carries `RightOperandIsRdWriteValue` (`crates/jolt-riscv/src/instructions/i/ld.rs`), so constraints (11) and (41) bound the loaded value below `2^64`.
+  Every narrow virtual load writes a register that a later row of its expansion passes to a lookup operand (`loadWindowsOk` in `theorems/expansion_facts.lean`).
+  A store to an advice word keeps its value (`RamWriteProtected`) and stores a register value, which is a 64-bit word (`UntrustedAdvice/RegisterWords.lean`).
+  This also settles finding 1 of the 2026-10-29 report, which suggested that LD followed by MULHU could turn such a word into a false claim.
+  Trusted advice keeps the gap, because Lean still models its contents as bytes.
+  The theorems hold when the trusted party commits to the packed bytes of `JoltInstance.trusted_advice`.
 - **Host allocation.** The model assumes every host allocation succeeds. In Jolt's tracer at `ff6fc6568`, `read_host_bytes` returns `HostReadError::Allocation` when `try_reserve` fails (`tracer/src/emulator/host_io.rs:72-75`), and `handle_advice_write` then logs the error and appends nothing (`tracer/src/emulator/cpu.rs:1185-1196`). The model appends the bytes to the advice tape. Host out-of-memory aborts, for example in memory-access bookkeeping or the tracing subscriber, are not modelled as guest outcomes (Quang Dao's host-call report in PR #73).
 - **ELF sections and `tohost`.** Lean's initial RAM (`initialRam`, `program.lean`) zero-fills the RAM region and writes preprocessing's `memory_init`, which `decode_elf` fills from every section at or above `RAM_START_ADDRESS` (`crates/jolt-program/src/image/elf.rs:84-133`). Jolt's tracer differs in two ways (`setup_program`, `tracer/src/emulator/mod.rs:270-340`). The model cannot state either difference, because it records no section type, file offset or symbol (2026-10-29 report, findings 3 and 4).
   - **Section types and offsets.** The tracer loads only sections of type `SHT_PROGBITS`, `SHT_INIT_ARRAY`, `SHT_FINI_ARRAY` and `SHT_PREINIT_ARRAY` (1, 14, 15 and 16), and only when the section starts at or above `RAM_START_ADDRESS` and has a nonzero file offset and size. Any other section that `decode_elf` loads stays zero in the tracer.
@@ -189,8 +200,10 @@ Step 5 restates `JoltInstance.completeness` at Jolt's own sizes and adapts every
 - **Trace representation.** Jolt's `JoltTraceRow` stores encoded operands, optional captures and a resolved bytecode PC.
   Lean's `TraceRow` derives observations from full pre- and post-states; this is a source-audited correspondence, not a formal equivalence with Jolt's packed representation.
   Lean does not represent missing captures or noncanonical NoOp rows; Jolt's row-constructor checks are producer checks, not verifier constraints or premises.
-- **Not modeled.** The Akita build's prover configuration (see the Akita item below), program commitments (ProgramBytecode, ProgramImageInit), and the advice witness columns and commitment protocols.
+- **Not modeled.** The Akita build's prover configuration (see the Akita item below), program commitments (ProgramBytecode, ProgramImageInit), and the advice commitment protocols.
   Trusted advice contents are modeled directly as part of the instance; Lean has no flag for a trusted-advice commitment being absent.
+  Lean has no flag for an absent untrusted-advice commitment either.
+  `AllConstraints` quantifies over every choice of committed words, and an absent commitment is the choice of all zeros.
 - **Akita.** The field premise and the constraint algebra cover Akita's field. The relation includes Akita's instruction-address canonicality guard as constraint (63), on exactly when the characteristic is below `2^128`, as Jolt's `akita` feature turns it on together with the fp128 field (`methods/soundness.md`, Layer 4).
   The prover configuration and sizing model is for the base Dory build only. `translation/prover_config.lean` pads to at least 256 rows, `WitnessParams.ProverChunkConfig` follows the base one-hot chunk policy, `ConstraintContext.traceLengthFloor` requires only 256 rows, and `oneHotFitsSetup` checks Dory's setup bound against the default setup (`dorySetupLogN`), which does not exist when the maximum padded trace length exceeds `2^63`.
   With the `akita` feature, pinned Jolt pads every trace to at least 4096 rows (`crates/jolt-verifier/src/config.rs:93-103`) and keeps 4/16-bit one-hot chunks at every trace length (`one_hot_config`, `crates/jolt-prover/src/config.rs:207-208`), where the base build switches to 8/32-bit chunks from `log_T = 25`.
