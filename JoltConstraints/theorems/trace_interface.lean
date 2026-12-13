@@ -64,7 +64,7 @@ theorem initial_state_pc {Source : Type} (joltInstance : JoltInstance Source)
   exact init_state_register joltInstance.program.entry_address
     (initialRam layout joltInstance.program.memory_init)
     { panic := false, memory_layout := layout }
-    { bytes := privateInputs.advice_tape, readPosition := 0 } {} Register.PC
+    { bytes := privateInputs.advice_tape, readPosition := 0 } {} Register.PC (Or.inl (by decide))
 
 -- The trace starts at an instruction's first row, at the address PC holds initially.
 theorem HonestTrace.startsAtEntry {joltInstance : JoltInstance SourceInstruction}

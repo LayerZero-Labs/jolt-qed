@@ -36,7 +36,7 @@ patches = [
 ]
 patch_sha256 = [
   "095a3d4b82574d45735622339bcf6674e0d58c8975c04634c983876ec8d3b767",
-  "705ddf4527ee5c500bb42aecef9ee58069be4b43cebd25c1a9b77b3cef7da485",
+  "71714e1af050af5b6bc77c8e7182f9d5a8523f2a53d6a8d635354ff45b9417ee",
 ]
 
 [compiler]
@@ -119,4 +119,4 @@ rewritten_files = ["LeanRV64D/RvfiDii.lean"]
 [output]
 # sha256 over the sorted list of `shasum -a 256` lines for LeanRV64D/**/*.lean
 # followed by LeanRV64D.lean.
-tree_sha256 = "601f607593c4022575c6dbc6fc4ee5dd9ade0c38964df8864ba2a4c8803c5794"
+tree_sha256 = "6b09d90471523cc88c0bb5491d9bab9e011b5871298677a05bbdef8ddee6950c"

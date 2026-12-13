@@ -484,40 +484,6 @@ theorem LoadRow.vreg_post_of_run {instruction : Instr} {width : MemoryWidth}
     bind, EStateM.bind, modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet,
     pure, EStateM.pure, EStateM.Result.ok.injEq, true_and] using write.symm
 
-/-- A successful RAM doubleword store passed its bound and actual-value check.
-For example, a same-value code write is accepted with width eight.
-Jolt at `ff6fc6568`: `Mmu::store_doubleword` and `assert_write_protected_store`. -/
-theorem ramStore_guard_of_run (address value : BitVec 64) (pre post : SailJoltState)
-    (result : Result Bool ExecutionResult) (inRam : RAM_START_ADDRESS ≤ address.toNat)
-    (runs : Mmu.store_doubleword address value pre = .ok result post) :
-    Assumptions.JoltRamStoreOk address pre value 8 := by
-  simp only [Mmu.store_doubleword, ite_eq_left inRam] at runs
-  split at runs
-  · cases runs
-  · split at runs
-    · rename_i valid
-      simp only [Bool.and_eq_true, Mmu.effective_address_ok,
-        ite_eq_right (Nat.not_lt.mpr inRam), decide_eq_true_eq] at valid
-      exact ⟨valid.1, valid.2⟩
-    · cases runs
-
-/-- A successful RAM doubleword load passed the padded backing bound.
-For example, loading a word in heap padding needs no `heap_end` bound.
-Jolt at `ff6fc6568`: `tracer/src/emulator/mmu.rs` (`load_doubleword`). -/
-theorem ramLoad_guard_of_run (address : BitVec 64) (pre post : SailJoltState)
-    (result : Result (BitVec 64) ExecutionResult) (inRam : RAM_START_ADDRESS ≤ address.toNat)
-    (runs : Mmu.load_doubleword address pre = .ok result post) :
-    Assumptions.JoltRamLoadOk address pre := by
-  simp only [Mmu.load_doubleword, ite_eq_left inRam] at runs
-  split at runs
-  · cases runs
-  · split at runs
-    · rename_i valid
-      refine ⟨?_⟩
-      simpa only [Mmu.effective_address_ok, ite_eq_right (Nat.not_lt.mpr inRam),
-        decide_eq_true_eq] using valid
-    · cases runs
-
 /-- A retired load with a writable destination captures its shared-memory word.
 For example, native `LD x0` expands to a temporary destination, which captures
 its loaded word even though the architectural destination is discarded. -/

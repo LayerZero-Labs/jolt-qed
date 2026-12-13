@@ -74,9 +74,7 @@ theorem floorLoad_of_assumptions (width : JoltISA.AccessWidth)
   apply floorLoad_run width vd rs1 _ _ _ _ _ js h.rs1_read halign _ hwritable
   change JoltISA.Mmu.load_doubleword
       (compute_aligned_dword_base_address h.rs1_val imm) js = _
-  rw [JoltISA.Mmu.load_doubleword_ram js _ h.dwordWindowFacts.aligned.align
-    h.dwordWindowFacts.read_mmio.ram
-    (JoltISA.Mmu.effective_address_ok_of_load h.dwordWindowFacts.read_mmio.ram h.jolt_ram)]
+  rw [JoltISA.Mmu.load_doubleword_ok js _ h.dwordWindowFacts.aligned.align h.jolt_ram]
   rw [JoltISA.Mmu.ram_doubleword_eq_loaded_dword_at js.sail _ h.dwordWindowFacts.bytes
     h.dwordWindowFacts.aligned.no_ovf]
 

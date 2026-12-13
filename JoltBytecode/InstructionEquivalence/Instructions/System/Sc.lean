@@ -172,12 +172,6 @@ theorem scRows_spec (double : Bool) (rd rs1 rs2 : regidx) (js : SailJoltState)
         { js with sail := (if scSuccess double js h.rs1_val then
           reservationStore double js.sail h.rs1_val h.rs2_val else js.sail) } 0#64 0#64)) rd
         (if scSuccess double js h.rs1_val then 0#64 else 1#64)) := by
-  obtain ⟨offset, hfits, heq⟩ := reservation_subaccess double h.rs1_val h.aligned.aligned
-  have hmmio : Assumptions.NotReadableMmio h.rs1_val (if double then 8 else 4) js.sail := by
-    rw [← heq]; exact h.not_readable_mmio.subaccess (by cases double <;> decide) hfits
-  have hbase : Assumptions.NotReadableMmio (reservationBase double h.rs1_val) 8 js.sail := by
-    simpa using h.not_readable_mmio.subaccess (offset := 0) (accessWidth := 8) (by decide) (by decide)
-  have hload := JoltISA.Mmu.effective_address_ok_of_load hbase.ram h.jolt_ram
   have hraw : System.systemProjectResult (JoltISA.execProgram (scRows double rd rs1 rs2) js) =
       .ok RETIRE_SUCCESS (stateAfterWrite (System.systemProject (withReservation
         {js with sail := joltScStore double js h.rs1_val h.rs2_val} 0#64 0#64)) rd
@@ -185,9 +179,10 @@ theorem scRows_spec (double : Bool) (rd rs1 rs2 : regidx) (js : SailJoltState)
     cases double
     · simpa only [scRows, joltScStore, scSuccess, reservationBase, Bool.false_eq_true, ite_false, ite_true] using
         scwProgram_spec rd rs1 rs2 js h.rs1_val h.rs2_val h.rs1_read h.rs2_read
-          h.aligned.aligned hmmio.ram hbase.ram hload (sc_word_store_ok (by simpa using h.jolt_store))
+          h.aligned.aligned h.jolt_ram (Assumptions.DwordPresent.memBytesPresentAt h.dword_present)
+          (sc_word_store_ok (by simpa using h.jolt_store))
     · simpa only [scRows, joltScStore, scSuccess, reservationBase, Bool.false_eq_true, ite_false, ite_true] using
-        scdProgram_spec rd rs1 rs2 js h.rs1_val h.rs2_val h.rs1_read h.rs2_read h.aligned.aligned hmmio.ram hload
+        scdProgram_spec rd rs1 rs2 js h.rs1_val h.rs2_val h.rs1_read h.rs2_read h.aligned.aligned h.jolt_ram
           (sc_dword_store_ok (by simpa using h.jolt_store))
   rw [hraw, joltScStore_eq double js h.rs1_val h.rs2_val h.aligned.aligned
     (Assumptions.DwordPresent.memBytesPresentAt h.dword_present)]
@@ -206,7 +201,7 @@ theorem scRows_eq_execute (double : Bool) (aq rl : Bool) (rd rs1 rs2 : regidx)
   have hmmio : Assumptions.NotWritableMmio h.rs1_val (if double then 8 else 4) js.sail := by
     rw [← heq]; exact h.not_writable_mmio.subaccess (by cases double <;> decide) hfits
   have ha0 : h.rs1_val ≠ 0#64 := by
-    intro hz; have hr := hmmio.ram; simp [hz, JoltISA.RAM_START_ADDRESS] at hr
+    intro hz; have hr := ram_le_of_reservationBase h.jolt_ram; simp [hz, JoltISA.RAM_START_ADDRESS] at hr
   have hres : Assumptions.ReservationVRegsMatchSail js := h.linkedCSRs.2.2.2.2.2.2
   have hmatches := Step.match_reservation_jolt js.sail (js.vregs JoltISA.reservationWReg)
     (js.vregs JoltISA.reservationDReg) h.rs1_val hres.valid_eq hres.addr_eq hres.width_eq h.reservation_legal.reservation_pair ha0

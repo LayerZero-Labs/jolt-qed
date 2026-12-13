@@ -2,6 +2,7 @@ import JoltBytecode.InstructionEquivalence.ProofSupport.BundleLemmas
 import JoltBytecode.InstructionEquivalence.Instructions.LoadFamily.FloorLoad
 import JoltBytecode.InstructionEquivalence.ProofSupport.Memory.Read
 import JoltBytecode.InstructionEquivalence.ProofSupport.Memory.Windows
+import JoltBytecode.InstructionEquivalence.ProofSupport.Memory.Write
 import JoltBytecode.InstructionEquivalence.ProofSupport.StateLemmas
 import JoltBytecode.InstructionEquivalence.Instructions.LoadFamily.DwordArithmetic
 
@@ -85,6 +86,8 @@ theorem word_load_pmp_ok
         (load_effective_address h.rs1_val imm &&& (7 : BitVec 64)).toNat)
       (accessWidth := 4) (hpositive := by omega)
       (word_offset_fits h.rs1_val imm hAlign)
+      (haligned := by
+        rcases write_word_offset_cases _ hAlign with h0 | h4 <;> omega)
 
 /-- The enclosing Jolt non-MMIO window contains Sail's word-sized access. -/
 theorem word_not_readable_mmio

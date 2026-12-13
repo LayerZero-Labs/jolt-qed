@@ -39,9 +39,11 @@ theorem subaccess
     {base : BitVec 64} {baseWidth offset accessWidth : Nat} {s : SailState}
     (h : Assumptions.LoadPmpOkWindow base baseWidth s)
     (hpositive : 0 < accessWidth)
-    (hfits : offset + accessWidth ≤ baseWidth) :
+    (hfits : offset + accessWidth ≤ baseWidth)
+    (hdvd : accessWidth ∣ baseWidth := by decide)
+    (haligned : offset % accessWidth = 0 := by decide) :
     Assumptions.LoadPmpOk (base + BitVec.ofNat 64 offset) accessWidth s :=
-  h.ok offset accessWidth hpositive hfits
+  h.ok offset accessWidth hpositive hfits hdvd haligned
 
 end Assumptions.LoadPmpOkWindow
 
@@ -51,9 +53,11 @@ theorem subaccess
     {base : BitVec 64} {baseWidth offset accessWidth : Nat} {s : SailState}
     (h : Assumptions.StorePmpOkWindow base baseWidth s)
     (hpositive : 0 < accessWidth)
-    (hfits : offset + accessWidth ≤ baseWidth) :
+    (hfits : offset + accessWidth ≤ baseWidth)
+    (hdvd : accessWidth ∣ baseWidth := by decide)
+    (haligned : offset % accessWidth = 0 := by decide) :
     Assumptions.StorePmpOk (base + BitVec.ofNat 64 offset) accessWidth s :=
-  h.ok offset accessWidth hpositive hfits
+  h.ok offset accessWidth hpositive hfits hdvd haligned
 
 end Assumptions.StorePmpOkWindow
 
@@ -64,9 +68,11 @@ theorem subaccess
     {s : SailState}
     (h : Assumptions.AtomicPmpOkWindow op base baseWidth s)
     (hpositive : 0 < accessWidth)
-    (hfits : offset + accessWidth ≤ baseWidth) :
+    (hfits : offset + accessWidth ≤ baseWidth)
+    (hdvd : accessWidth ∣ baseWidth := by decide)
+    (haligned : offset % accessWidth = 0 := by decide) :
     Assumptions.AtomicPmpOk op (base + BitVec.ofNat 64 offset) accessWidth s :=
-  h.ok offset accessWidth hpositive hfits
+  h.ok offset accessWidth hpositive hfits hdvd haligned
 
 end Assumptions.AtomicPmpOkWindow
 

@@ -47,18 +47,40 @@ def ramPmaRegion (ramSize : Nat) : PMA_Region :=
     include_in_device_tree := false }
 
 /-
-Jolt initialises its register file according to this rule. 
+This tells Sail taht this region is the IO region, with the following attributes.
+-/
+def ioPmaRegion (layout : MemoryLayout) : PMA_Region :=
+  { base := layout.get_lowest_address
+    size := BitVec.ofNat 64 (JoltISA.RAM_START_ADDRESS - layout.get_lowest_address.toNat)
+    attributes :=
+      { cacheable := false
+        coherent := true
+        executable := false
+        readable := true
+        writable := true
+        read_idempotent := true
+        write_idempotent := true
+        misaligned_fault := .AlignmentFault
+        atomic_support := .AMOArithmetic
+        reservability := .RsrvNone
+        supports_cbo_zero := false
+        supports_pte_read := false
+        supports_pte_write := false }
+    include_in_device_tree := false }
+
+/-
+Jolt initialises its register file according to this rule.
 See : jolt/tracer/src/emulator/cpu.rs:463-495 (Cpu::new)
       jolt/tracer/src/emulator/mod.rs:359 (setup_program sets the PC to the ELF entry)
 -/
-def initialRegisterValue (entryAddress : BitVec 64) (ramSize : Nat)
+def initialRegisterValue (entryAddress : BitVec 64) (ramSize : Nat) (layout : MemoryLayout)
     (register : Register) : RegisterType register :=
   match register with
   | .PC | .nextPC => entryAddress
   | .misa => 0x800000008014312f
   | .cur_privilege => .Machine
   | .hart_state => .HART_ACTIVE ()
-  | .pma_regions => [ramPmaRegion ramSize]
+  | .pma_regions => [ioPmaRegion layout, ramPmaRegion ramSize]
   | register => by cases register <;> exact default
 
 /-
@@ -76,10 +98,22 @@ noncomputable def init_state
   -- are not the first 32 virtual registers,
   -- but they are instead stored in the Sail Hashmap.
   -- So we need to set them to zero explicitly.
-  let registers : Std.ExtDHashMap Register RegisterType :=
+  let defaults : Std.ExtDHashMap Register RegisterType :=
     (Finset.univ.toList : List Register).foldl
-      (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size r))
+      (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size io.memory_layout r))
       {}
+
+  let sailRegisters : Std.ExtDHashMap Register RegisterType :=
+    match ((do Functions.sail_model_init (); Functions.init_model "") : SailM Unit).run
+        { regs := defaults, mem := {}, choiceState := (), tags := (), cycleCount := 0, sailOutput := #[] } with
+    | .ok _ reset => reset.regs
+    | .error _ _ => defaults
+
+  let registers : Std.ExtDHashMap Register RegisterType :=
+    [Register.PC, Register.nextPC, Register.misa, Register.cur_privilege, Register.hart_state,
+      Register.pma_regions].foldl
+      (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size io.memory_layout r))
+      sailRegisters
 
   -- The bootstrap map contains the program/RAM bytes.
   -- `JoltInstance.initial_state` installs I/O bytes in this same map.

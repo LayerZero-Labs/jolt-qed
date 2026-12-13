@@ -23,18 +23,43 @@ theorem toNat_mod_eight_of_align {addr : BitVec 64} (halign : addr &&& 7 = 0) :
     Nat.and_two_pow_sub_one_eq_mod] at h
   exact h
 
--- The Jolt RAM assumptions are exactly Rust's checks passing for a RAM address.
-theorem effective_address_ok_of_load {js : SailJoltState} {addr : BitVec 64}
-    (hram : RAM_START_ADDRESS ≤ addr.toNat) (h : Assumptions.JoltRamLoadOk addr js) :
+theorem effective_address_ok_of_ramLoad {js : SailJoltState} {addr : BitVec 64}
+    (h : Assumptions.JoltRamLoadOk addr js) :
     effective_address_ok js.jolt_device addr.toNat false = true := by
+  have hram := h.ram
   have hlt : ¬ addr.toNat < RAM_START_ADDRESS := by omega
   simp [effective_address_ok, hlt, h.below_backing_end]
 
-theorem effective_address_ok_of_store {js : SailJoltState} {addr value : BitVec 64} {width : Nat}
-    (hram : RAM_START_ADDRESS ≤ addr.toNat) (h : Assumptions.JoltRamStoreOk addr js value width) :
+theorem effective_address_ok_of_ramStore {js : SailJoltState} {addr value : BitVec 64}
+    {width : Nat} (h : Assumptions.JoltRamStoreOk addr js value width) :
     effective_address_ok js.jolt_device addr.toNat true = true := by
+  have hram := h.ram
   have hlt : ¬ addr.toNat < RAM_START_ADDRESS := by omega
   simp [effective_address_ok, hlt, h.below_backing_end]
+
+theorem effective_address_ok_of_load {js : SailJoltState} {addr : BitVec 64}
+    (h : Assumptions.JoltLoadAddressOk addr js) :
+    effective_address_ok js.jolt_device addr.toNat false = true := by
+  have hin := h.in_ram_or_io
+  by_cases hio : addr.toNat < RAM_START_ADDRESS
+  · rw [ite_eq_left hio] at hin
+    have hread := (hin 0 (by omega)).1
+    simp only [Nat.add_zero] at hread
+    simp [effective_address_ok, hio, hread]
+  · rw [ite_eq_right hio] at hin
+    simp [effective_address_ok, hio, hin]
+
+theorem effective_address_ok_of_store {js : SailJoltState} {addr value : BitVec 64}
+    {width : Nat} (h : Assumptions.JoltStoreAddressOk addr js value width) :
+    effective_address_ok js.jolt_device addr.toNat true = true := by
+  have hin := h.in_ram_or_io
+  by_cases hio : addr.toNat < RAM_START_ADDRESS
+  · rw [ite_eq_left hio] at hin
+    have hread := (hin.1 0 (by omega)).1
+    simp only [Nat.add_zero] at hread
+    simp [effective_address_ok, hio, hread]
+  · rw [ite_eq_right hio] at hin
+    simp [effective_address_ok, hio, hin]
 
 /-- The protected-store check reads only the layout, the code guard and memory.
 For example, a register write between a load and a store does not change it.
@@ -90,6 +115,39 @@ theorem store_doubleword_ram (js : SailJoltState) (addr value : BitVec 64)
         { js with sail := { js.sail with mem := write_ram_doubleword js.sail.mem addr.toNat value } } := by
   have hmod := toNat_mod_eight_of_align halign
   simp [store_doubleword, hmod, hram, hlegal, hprotected]
+
+theorem load_raw_io {js : SailJoltState} {addr : BitVec 64}
+    (halign : addr &&& 7 = 0) (hio : addr.toNat < RAM_START_ADDRESS)
+    (h : Assumptions.JoltLoadAddressOk addr js) (k : Nat) (hk : k < 8) :
+    load_raw? js (addr.toNat + k) = some (ram_byte js.sail.mem (addr.toNat + k)) := by
+  have hin := h.in_ram_or_io
+  rw [ite_eq_left hio] at hin
+  obtain ⟨hread, hsupported⟩ := hin k hk
+  have hmod := toNat_mod_eight_of_align halign
+  have hlt : addr.toNat + k < RAM_START_ADDRESS := by
+    simp only [RAM_START_ADDRESS] at hio ⊢
+    omega
+  simp [load_raw?, effective_address_ok, hlt, Nat.not_le.mpr hlt, hread, hsupported,
+    JoltDevice.load?, ram_byte]
+
+theorem load_doubleword_io (js : SailJoltState) (addr : BitVec 64)
+    (halign : addr &&& 7 = 0) (hio : addr.toNat < RAM_START_ADDRESS)
+    (h : Assumptions.JoltLoadAddressOk addr js) :
+    load_doubleword addr js = .ok (.Ok (ram_doubleword js.sail.mem addr.toNat)) js := by
+  have hmod := toNat_mod_eight_of_align halign
+  have hbyte := load_raw_io halign hio h
+  have h0 : load_raw? js addr.toNat = some (ram_byte js.sail.mem addr.toNat) := by
+    simpa using hbyte 0 (by decide)
+  simp [load_doubleword, hmod, Nat.not_le.mpr hio, read_doubleword?, h0,
+    hbyte 1 (by decide), hbyte 2 (by decide), hbyte 3 (by decide), hbyte 4 (by decide),
+    hbyte 5 (by decide), hbyte 6 (by decide), hbyte 7 (by decide), ram_doubleword]
+
+theorem load_doubleword_ok (js : SailJoltState) (addr : BitVec 64)
+    (halign : addr &&& 7 = 0) (h : Assumptions.JoltLoadAddressOk addr js) :
+    load_doubleword addr js = .ok (.Ok (ram_doubleword js.sail.mem addr.toNat)) js := by
+  by_cases hio : addr.toNat < RAM_START_ADDRESS
+  · exact load_doubleword_io js addr halign hio h
+  · exact load_doubleword_ram js addr halign (by omega) (effective_address_ok_of_load h)
 
 -- A one-byte load changes no state.
 theorem load_state {address : BitVec 64} {s t : SailJoltState}
@@ -416,6 +474,135 @@ theorem store_doubleword_protected (address value : BitVec 64) (s t : SailJoltSt
               exact (keeps middle rfl).trans (store_raw_protected ht)) _ hfold
       · cases stored
 
+theorem store_raw_io_step (js : SailJoltState) (m : Std.ExtHashMap Nat (BitVec 8))
+    (x : Nat) (v : BitVec 8) (hlt : x < RAM_START_ADDRESS)
+    (hread : js.jolt_device.readable x = true) (hsupported : unsupported_store x = false)
+    (hcheck : protected_byte js x = true → ram_byte m x = v)
+    (hskip : (js.jolt_device.is_input x || js.jolt_device.is_trusted_advice x ||
+      js.jolt_device.is_untrusted_advice x) = true → m.insert x v = m) :
+    store_raw? { js with sail := { js.sail with mem := m } } x v =
+      some { js with sail := { js.sail with mem := m.insert x v } } := by
+  have hc : assert_write_protected_store { js with sail := { js.sail with mem := m } } x
+      (v.zeroExtend 64) 1 = true :=
+    (assert_write_protected_store_byte_iff _ x v).mpr hcheck
+  have hok : effective_address_ok js.jolt_device x true = true := by
+    simp [effective_address_ok, hlt, hread]
+  by_cases hdev : (js.jolt_device.is_input x || js.jolt_device.is_trusted_advice x ||
+      js.jolt_device.is_untrusted_advice x) = true
+  · rw [hskip hdev]
+    simp only [store_raw?, Nat.not_le.mpr hlt, hsupported, hok, hc, hdev]
+    simp
+  · simp only [Bool.not_eq_true] at hdev
+    simp only [store_raw?, Nat.not_le.mpr hlt, hsupported, hok, hc, hdev]
+    simp [JoltDevice.store?, hread]
+
+theorem fold_store_raw_io (js : SailJoltState) (ea : Nat) (value : BitVec 64)
+    (inv : Std.ExtHashMap Nat (BitVec 8) → Prop)
+    (step : ∀ m k, k < 8 → inv m →
+      store_raw? { js with sail := { js.sail with mem := m } } (ea + k)
+          (value.extractLsb' (8 * k) 8) =
+        some { js with sail := { js.sail with mem := m.insert (ea + k) (value.extractLsb' (8 * k) 8) } } ∧
+      inv (m.insert (ea + k) (value.extractLsb' (8 * k) 8))) :
+    ∀ (l : List Nat) (m : Std.ExtHashMap Nat (BitVec 8)), (∀ k ∈ l, k < 8) → inv m →
+      l.foldl (fun current k => current.bind fun s =>
+          store_raw? s (ea + k) (value.extractLsb' (8 * k) 8))
+        (some { js with sail := { js.sail with mem := m } }) =
+      some { js with sail := { js.sail with
+        mem := l.foldl (fun mem k => mem.insert (ea + k) (value.extractLsb' (8 * k) 8)) m } } := by
+  intro l
+  induction l with
+  | nil => intro m _ _; rfl
+  | cons k rest ih =>
+      intro m hl hm
+      have hk := hl k List.mem_cons_self
+      obtain ⟨hstore, hinv⟩ := step m k hk hm
+      simp only [List.foldl_cons, Option.bind_some, hstore]
+      exact ih _ (fun j hj => hl j (List.mem_cons_of_mem k hj)) hinv
+
+theorem protected_of_io_region {js : SailJoltState} {ea k : Nat} (hmod : ea % 8 = 0)
+    (hk : k < 8) (hregions : Assumptions.RegionsWordAligned js.jolt_device.memory_layout)
+    (hdev : (js.jolt_device.is_input (ea + k) || js.jolt_device.is_trusted_advice (ea + k) ||
+      js.jolt_device.is_untrusted_advice (ea + k)) = true) :
+    protected_byte js ea = true := by
+  obtain ⟨hi, ht, hu⟩ := hregions
+  have hword : ea / 8 * 8 = ea := by omega
+  simp only [JoltDevice.is_input, JoltDevice.is_trusted_advice, JoltDevice.is_untrusted_advice,
+    Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hdev
+  unfold protected_byte
+  rw [hword]
+  rcases hdev with (hdev | hdev) | hdev
+  · have hin : js.jolt_device.is_input ea = true := by
+      simp only [JoltDevice.is_input, Bool.and_eq_true, decide_eq_true_eq]; omega
+    simp [hin]
+  · have hin : js.jolt_device.is_trusted_advice ea = true := by
+      simp only [JoltDevice.is_trusted_advice, Bool.and_eq_true, decide_eq_true_eq]; omega
+    simp [hin]
+  · have hin : js.jolt_device.is_untrusted_advice ea = true := by
+      simp only [JoltDevice.is_untrusted_advice, Bool.and_eq_true, decide_eq_true_eq]; omega
+    simp [hin]
+
+theorem store_doubleword_io (js : SailJoltState) (addr value : BitVec 64)
+    (halign : addr &&& 7 = 0) (hio : addr.toNat < RAM_START_ADDRESS)
+    (h : Assumptions.JoltStoreAddressOk addr js value 8)
+    (hpresent : MemBytesPresentAt js.sail addr 8) :
+    store_doubleword addr value js =
+      .ok (.Ok true)
+        { js with sail := { js.sail with mem := write_ram_doubleword js.sail.mem addr.toNat value } } := by
+  have hmod := toNat_mod_eight_of_align halign
+  have hin := h.in_ram_or_io
+  rw [ite_eq_left hio] at hin
+  obtain ⟨hbytes, hregions⟩ := hin
+  have hlt : ∀ k < 8, addr.toNat + k < RAM_START_ADDRESS := by
+    intro k hk
+    simp only [RAM_START_ADDRESS] at hio ⊢
+    omega
+  have hrange : ∀ k ∈ List.range 8, k < 8 := fun k hk => List.mem_range.mp hk
+  have hfold : (List.range 8).foldl (fun current k => current.bind fun s =>
+      store_raw? s (addr.toNat + k) (value.extractLsb' (8 * k) 8)) (some js) =
+      some { js with sail := { js.sail with
+        mem := write_ram_doubleword js.sail.mem addr.toNat value } } := by
+    by_cases hp : protected_byte js addr.toNat = true
+    · have hword := (assert_write_protected_store_aligned_iff js addr.toNat value hmod).mp
+        h.preserves_protected hp
+      have hsame : ∀ k < 8, value.extractLsb' (8 * k) 8 = ram_byte js.sail.mem (addr.toNat + k) :=
+        fun k hk => by rw [← hword]; exact ram_doubleword_extract _ _ _ hk
+      have hid : ∀ k < 8,
+          js.sail.mem.insert (addr.toNat + k) (value.extractLsb' (8 * k) 8) = js.sail.mem := by
+        intro k hk
+        obtain ⟨c, hc⟩ := hpresent k hk
+        rw [hsame k hk]
+        apply Std.ExtHashMap.ext_getElem?
+        intro a
+        by_cases ha : addr.toNat + k = a
+        · subst ha
+          simp only [Std.ExtHashMap.get?_eq_getElem?] at hc
+          simp [ram_byte, hc]
+        · simp [Std.ExtHashMap.getElem?_insert, ha]
+      exact fold_store_raw_io js addr.toNat value (fun m => m = js.sail.mem)
+        (fun m k hk hm => by
+          subst hm
+          refine ⟨store_raw_io_step js _ _ _ (hlt k hk) (hbytes k hk).1 (hbytes k hk).2
+            (fun _ => (hsame k hk).symm) (fun _ => hid k hk), hid k hk⟩)
+        (List.range 8) js.sail.mem hrange rfl
+    · exact fold_store_raw_io js addr.toNat value (fun _ => True)
+        (fun m k hk _ => ⟨store_raw_io_step js _ _ _ (hlt k hk) (hbytes k hk).1 (hbytes k hk).2
+          (fun hpk => absurd ((protected_byte_aligned js _ k hmod hk).symm.trans hpk) hp)
+          (fun hdev => absurd (protected_of_io_region hmod hk hregions hdev) hp), trivial⟩)
+        (List.range 8) js.sail.mem hrange trivial
+  simp only [store_doubleword, hmod, ne_eq, not_true_eq_false, ite_false, Nat.not_le.mpr hio,
+    hfold]
+
+theorem store_doubleword_ok (js : SailJoltState) (addr value : BitVec 64)
+    (halign : addr &&& 7 = 0) (h : Assumptions.JoltStoreAddressOk addr js value 8)
+    (hpresent : MemBytesPresentAt js.sail addr 8) :
+    store_doubleword addr value js =
+      .ok (.Ok true)
+        { js with sail := { js.sail with mem := write_ram_doubleword js.sail.mem addr.toNat value } } := by
+  by_cases hio : addr.toNat < RAM_START_ADDRESS
+  · exact store_doubleword_io js addr value halign hio h hpresent
+  · exact store_doubleword_ram js addr value halign (by omega) (effective_address_ok_of_store h)
+      h.preserves_protected
+
 end JoltISA.Mmu
 
 /-- Transport a store assumption between states with the same layout, code guard and memory.
@@ -427,6 +614,32 @@ theorem Assumptions.JoltRamStoreOk.transfer {s t : SailJoltState}
     (hlayout : t.jolt_device.memory_layout = s.jolt_device.memory_layout)
     (hcode : t.code_guard = s.code_guard) (hmem : t.sail.mem = s.sail.mem) :
     Assumptions.JoltRamStoreOk addr t value width :=
-  ⟨by simpa only [JoltISA.Mmu.ram_backing_end, hlayout] using h.below_backing_end,
+  ⟨h.ram,
+   by simpa only [JoltISA.Mmu.ram_backing_end, hlayout] using h.below_backing_end,
    by rw [JoltISA.Mmu.assert_write_protected_store_congr _ _ _ hlayout hcode hmem]
       exact h.preserves_protected⟩
+
+theorem Assumptions.JoltStoreAddressOk.transfer {s t : SailJoltState}
+    {addr value : BitVec 64} {width : Nat}
+    (h : Assumptions.JoltStoreAddressOk addr s value width)
+    (hlayout : t.jolt_device.memory_layout = s.jolt_device.memory_layout)
+    (hcode : t.code_guard = s.code_guard) (hmem : t.sail.mem = s.sail.mem) :
+    Assumptions.JoltStoreAddressOk addr t value width :=
+  ⟨by simpa only [JoltISA.Mmu.ram_backing_end, JoltDevice.readable, JoltDevice.is_input,
+      JoltDevice.is_trusted_advice, JoltDevice.is_untrusted_advice, JoltDevice.is_output,
+      JoltDevice.is_io_gap, hlayout] using h.in_ram_or_io,
+   by rw [JoltISA.Mmu.assert_write_protected_store_congr _ _ _ hlayout hcode hmem]
+      exact h.preserves_protected⟩
+
+theorem Assumptions.JoltRamLoadOk.toLoadAddressOk {js : SailJoltState} {addr : BitVec 64}
+    (h : Assumptions.JoltRamLoadOk addr js) : Assumptions.JoltLoadAddressOk addr js := by
+  have hram := h.ram
+  have hlt : ¬ addr.toNat < JoltISA.RAM_START_ADDRESS := by omega
+  exact ⟨by rw [ite_eq_right hlt]; exact h.below_backing_end⟩
+
+theorem Assumptions.JoltRamStoreOk.toStoreAddressOk {js : SailJoltState}
+    {addr value : BitVec 64} {width : Nat} (h : Assumptions.JoltRamStoreOk addr js value width) :
+    Assumptions.JoltStoreAddressOk addr js value width := by
+  have hram := h.ram
+  have hlt : ¬ addr.toNat < JoltISA.RAM_START_ADDRESS := by omega
+  exact ⟨by rw [ite_eq_right hlt]; exact h.below_backing_end, h.preserves_protected⟩

@@ -23,11 +23,9 @@ theorem execInstr_sd_vreg_run (base value : VReg) (imm : BitVec 12)
     (js : SailJoltState)
     (h_align :
       (js.vregs base + sign_extend (m := 64) imm) &&& (7 : BitVec 64) = 0)
-    (h_ram : RAM_START_ADDRESS ≤ (js.vregs base + sign_extend (m := 64) imm).toNat)
-    (h_legal : Mmu.effective_address_ok js.jolt_device
-      (js.vregs base + sign_extend (m := 64) imm).toNat true = true)
-    (h_protected : Mmu.assert_write_protected_store js
-      (js.vregs base + sign_extend (m := 64) imm).toNat (js.vregs value) 8 = true) :
+    (hjolt : Assumptions.JoltStoreAddressOk (js.vregs base + sign_extend (m := 64) imm) js
+      (js.vregs value) 8)
+    (hpresent : MemBytesPresentAt js.sail (js.vregs base + sign_extend (m := 64) imm) 8) :
     (execInstr (JoltISA.Encoded.SD (.vreg base) (.vreg value) imm)).run js =
       .ok RETIRE_SUCCESS
         { js with
@@ -38,7 +36,7 @@ theorem execInstr_sd_vreg_run (base value : VReg) (imm : BitVec 12)
   simp only [bind, EStateM.bind, pure, EStateM.pure, EStateM.run,
     get, getThe, MonadStateOf.get, EStateM.get]
   rw [ite_eq_left h_align]
-  simp only [EStateM.bind, Mmu.store_doubleword_ram _ _ _ h_align h_ram h_legal h_protected, EStateM.pure]
+  simp only [EStateM.bind, Mmu.store_doubleword_ok _ _ _ h_align hjolt hpresent, EStateM.pure]
 
 -- The same, from architectural-register base and value sources.
 theorem execInstr_sd_xreg_xreg_run
@@ -48,11 +46,8 @@ theorem execInstr_sd_xreg_xreg_run
     (hvalue : rX_bits value js.sail = .ok stored js.sail)
     (h_align :
       (baseValue + sign_extend (m := 64) imm) &&& (7 : BitVec 64) = 0)
-    (h_ram : RAM_START_ADDRESS ≤ (baseValue + sign_extend (m := 64) imm).toNat)
-    (h_legal : Mmu.effective_address_ok js.jolt_device
-      (baseValue + sign_extend (m := 64) imm).toNat true = true)
-    (h_protected : Mmu.assert_write_protected_store js
-      (baseValue + sign_extend (m := 64) imm).toNat stored 8 = true) :
+    (hjolt : Assumptions.JoltStoreAddressOk (baseValue + sign_extend (m := 64) imm) js stored 8)
+    (hpresent : MemBytesPresentAt js.sail (baseValue + sign_extend (m := 64) imm) 8) :
     (execInstr (JoltISA.Encoded.SD (.xreg base) (.xreg value) imm)).run js =
       .ok RETIRE_SUCCESS
         { js with
@@ -66,7 +61,7 @@ theorem execInstr_sd_xreg_xreg_run
   rw [hvalue]
   dsimp only
   rw [ite_eq_left h_align]
-  simp only [EStateM.bind, Mmu.store_doubleword_ram _ _ _ h_align h_ram h_legal h_protected, EStateM.pure]
+  simp only [EStateM.bind, Mmu.store_doubleword_ok _ _ _ h_align hjolt hpresent, EStateM.pure]
 
 end JoltISA
 

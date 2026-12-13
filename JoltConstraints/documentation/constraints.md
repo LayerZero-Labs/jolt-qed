@@ -20,7 +20,7 @@ The current checklist has 63 targets, all checked, including Akita's (63) added 
 The `ff6fc6568` re-pin retired (22), (57) and (62) and added (64), (65) and (66); the numbers of retired targets are not reused.
 
 Each checklist item links to its constraint definition and matching completeness
-module. [AllConstraints](../translation/Constraints/All.lean) bundles the 63 relations, and
+module. [FieldConstraintEquations](../translation/Constraints/All.lean) bundles the 63 relations, [AllConstraints](../translation/Constraints/All.lean) binds them to the instance and the committed untrusted-advice words, and
 [honestWitness_constraintEquations](../theorems/Completeness/All.lean) assembles their proofs
 under the stated conditions.
 
@@ -419,6 +419,8 @@ Before the `ff6fc6568` re-pin, (37) and (38) were `FIXME:` targets: the [termina
 [Rust: constraint](https://github.com/a16z/jolt/blob/8bbb2357890928d8f83b00ca542879077c4d3d28/crates/jolt-claims/src/protocols/jolt/relations/ram/val_check.rs#L135); [initial public RAM](https://github.com/a16z/jolt/blob/8bbb2357890928d8f83b00ca542879077c4d3d28/crates/jolt-program/src/preprocess/ram.rs#L134).
 
 `Init(a)` is the initial word array: the program image and public inputs, together with the trusted/untrusted advice words at their memory-layout addresses, zero elsewhere. Advice words are inputs to this array, not additional public constants.
+In `AllConstraints` the untrusted-advice words are arbitrary field elements, `untrustedAdvice index` for word `index` of the untrusted-advice block (`committedInitialValue`), because Jolt's verifier adds them from a commitment without a range check.
+Every other word is a 64-bit value cast into the field.
 
 ```text
 (37) ∀ a ∈ M, ∀ t ∈ T:

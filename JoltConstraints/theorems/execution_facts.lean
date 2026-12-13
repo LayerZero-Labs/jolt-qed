@@ -4,6 +4,7 @@ one is proved from the instruction semantics in JoltBytecode.
 -/
 import JoltConstraints.translation.honest_trace
 import JoltConstraints.theorems.layout_facts
+import JoltConstraints.theorems.sail_init
 
 open LeanRV64D
 
@@ -57,15 +58,69 @@ theorem fold_insert_contains (value : (register : Register) → RegisterType reg
     · right
       rw [Std.ExtDHashMap.contains_insert, inStart, Bool.or_true]
 
+-- After inserting a value for every register in a list, a listed register holds its
+-- value and any other register keeps what it had.
+theorem fold_insert_get (value : (register : Register) → RegisterType register) :
+    ∀ (registers : List Register) (start : Std.ExtDHashMap Register RegisterType)
+      (register : Register),
+      (registers.foldl (fun map next => map.insert next (value next)) start).get? register =
+        if register ∈ registers then some (value register) else start.get? register := by
+  intro registers
+  induction registers with
+  | nil =>
+    intro start register
+    rw [ite_eq_right List.not_mem_nil]
+    rfl
+  | cons head tail ih =>
+    intro start register
+    rw [List.foldl_cons, ih]
+    by_cases inTail : register ∈ tail
+    · rw [ite_eq_left inTail, ite_eq_left (List.mem_cons_of_mem _ inTail)]
+    · rw [ite_eq_right inTail]
+      by_cases isHead : head = register
+      · subst isHead
+        rw [Std.ExtDHashMap.get?_insert_self, ite_eq_left List.mem_cons_self]
+      · rw [Std.ExtDHashMap.get?_insert, dite_eq_right (by rw [beq_iff_eq]; exact isHead)]
+        rw [ite_eq_right (fun member => by
+          rcases List.mem_cons.mp member with same | later
+          · exact isHead same.symm
+          · exact inTail later)]
+
+theorem init_state_regs (entryAddress : BitVec 64) (ram : Array (BitVec 8)) (device : JoltDevice)
+    (adviceTape : JoltAdviceTape) (hostIO : JoltHostIOConfig) :
+    (init_state entryAddress ram device adviceTape hostIO).sail.regs =
+      [Register.PC, Register.nextPC, Register.misa, Register.cur_privilege, Register.hart_state,
+        Register.pma_regions].foldl
+        (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size device.memory_layout r))
+        (SailInit.sailInitRegs ((Finset.univ.toList : List Register).foldl
+          (fun regs r => regs.insert r (initialRegisterValue entryAddress ram.size device.memory_layout r)) {})) := by
+  unfold init_state
+  dsimp only
+  rw [SailInit.sail_init_ok] <;>
+    rw [fold_insert_get, ite_eq_left (Finset.mem_toList.mpr (Finset.mem_univ _))] <;> rfl
+
 -- The initial state puts every register in the map.
 theorem init_state_registers_present (entryAddress : BitVec 64) (ram : Array (BitVec 8))
     (device : JoltDevice) (adviceTape : JoltAdviceTape) (hostIO : JoltHostIOConfig) :
     AllRegistersPresent (init_state entryAddress ram device adviceTape hostIO).sail := by
   intro register
-  unfold init_state
-  rw [Std.ExtDHashMap.isSome_get?_eq_contains]
-  exact fold_insert_contains _ _ _ register
-    (Or.inl (Finset.mem_toList.mpr (Finset.mem_univ register)))
+  rw [init_state_regs, Std.ExtDHashMap.isSome_get?_eq_contains]
+  exact fold_insert_contains _ _ _ register (Or.inr (SailInit.sailInitRegs_contains _ _
+    (fold_insert_contains _ _ _ register (Or.inl (Finset.mem_toList.mpr (Finset.mem_univ register))))))
+
+theorem init_state_register (entryAddress : BitVec 64) (ram : Array (BitVec 8))
+    (device : JoltDevice) (adviceTape : JoltAdviceTape) (hostIO : JoltHostIOConfig)
+    (register : Register)
+    (notReset : register ∈ [Register.PC, Register.nextPC, Register.misa, Register.cur_privilege,
+      Register.hart_state, Register.pma_regions] ∨ register ∉ SailInit.sailInitRegisters) :
+    (init_state entryAddress ram device adviceTape hostIO).sail.regs.get? register =
+      some (initialRegisterValue entryAddress ram.size device.memory_layout register) := by
+  rw [init_state_regs, fold_insert_get]
+  by_cases jolt : register ∈ [Register.PC, Register.nextPC, Register.misa, Register.cur_privilege,
+      Register.hart_state, Register.pma_regions]
+  · rw [ite_eq_left jolt]
+  · rw [ite_eq_right jolt, SailInit.sailInitRegs_get_of_not_mem _ _ (notReset.resolve_left jolt),
+      fold_insert_get, ite_eq_left (Finset.mem_toList.mpr (Finset.mem_univ register))]
 
 -- Overwriting one register keeps every register present.
 theorem insert_keeps_present (regs : Std.ExtDHashMap Register RegisterType)
@@ -555,44 +610,6 @@ theorem assert_eq_holds (lhs rhs : JoltISA.Src) (state after : SailJoltState)
     rename_i notZero
     exact absurd (by decide) notZero
 
--- After inserting a value for every register in a list, a listed register holds its
--- value and any other register keeps what it had.
-theorem fold_insert_get (value : (register : Register) → RegisterType register) :
-    ∀ (registers : List Register) (start : Std.ExtDHashMap Register RegisterType)
-      (register : Register),
-      (registers.foldl (fun map next => map.insert next (value next)) start).get? register =
-        if register ∈ registers then some (value register) else start.get? register := by
-  intro registers
-  induction registers with
-  | nil =>
-    intro start register
-    rw [ite_eq_right List.not_mem_nil]
-    rfl
-  | cons head tail ih =>
-    intro start register
-    rw [List.foldl_cons, ih]
-    by_cases inTail : register ∈ tail
-    · rw [ite_eq_left inTail, ite_eq_left (List.mem_cons_of_mem _ inTail)]
-    · rw [ite_eq_right inTail]
-      by_cases isHead : head = register
-      · subst isHead
-        rw [Std.ExtDHashMap.get?_insert_self, ite_eq_left List.mem_cons_self]
-      · rw [Std.ExtDHashMap.get?_insert, dite_eq_right (by rw [beq_iff_eq]; exact isHead)]
-        rw [ite_eq_right (fun member => by
-          rcases List.mem_cons.mp member with same | later
-          · exact isHead same.symm
-          · exact inTail later)]
-
--- The initial state holds each register's initial value.
-theorem init_state_register (entryAddress : BitVec 64) (ram : Array (BitVec 8))
-    (device : JoltDevice) (adviceTape : JoltAdviceTape) (hostIO : JoltHostIOConfig)
-    (register : Register) :
-    (init_state entryAddress ram device adviceTape hostIO).sail.regs.get? register =
-      some (initialRegisterValue entryAddress ram.size register) := by
-  unfold init_state
-  dsimp only
-  rw [fold_insert_get, ite_eq_left (Finset.mem_toList.mpr (Finset.mem_univ register))]
-
 -- Every register, real or virtual, starts at 0.
 theorem init_state_sourceValue (entryAddress : BitVec 64) (ram : Array (BitVec 8))
     (device : JoltDevice) (adviceTape : JoltAdviceTape) (hostIO : JoltHostIOConfig)
@@ -611,7 +628,8 @@ theorem init_state_sourceValue (entryAddress : BitVec 64) (ram : Array (BitVec 8
     all_goals try simp only
     all_goals
       rw [init_state_register]
-      rfl
+      · rfl
+      · exact Or.inr (by decide)
 
 -- The instance's initial state has every register, real or virtual, at 0, as Rust's
 -- Cpu::new sets them.

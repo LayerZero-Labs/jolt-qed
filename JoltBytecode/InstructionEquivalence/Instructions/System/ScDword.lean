@@ -25,8 +25,7 @@ For example, a failed SC.D writes its loaded doubleword back to the same address
 theorem scdProgram_spec (rd rs1 rs2 : regidx) (js : SailJoltState) (addr src : BitVec 64)
     (hr1 : rX_bits rs1 js.sail = .ok addr js.sail)
     (hr2 : rX_bits rs2 js.sail = .ok src js.sail)
-    (ha : addr &&& 7#64 = 0#64) (hram : JoltISA.RAM_START_ADDRESS ≤ addr.toNat)
-    (hl : JoltISA.Mmu.effective_address_ok js.jolt_device addr.toNat false = true)
+    (ha : addr &&& 7#64 = 0#64) (hload : Assumptions.JoltRamLoadOk addr js)
     (hs : Assumptions.JoltRamStoreOk addr js
       (if addr == js.vregs 33#7 then src else JoltISA.Mmu.ram_doubleword js.sail.mem addr.toNat) 8) :
     System.systemProjectResult (JoltISA.execProgram (JoltISA.scdProgramAuto rd rs1 rs2) js) =
@@ -50,7 +49,7 @@ theorem scdProgram_spec (rd rs1 rs2 : regidx) (js : SailJoltState) (addr src : B
   let cleared := scCleared true stored
   let final := NativeDispatch.afterDst cleared rd (if success then 0#64 else 1#64)
   obtain ⟨hf, ho, hout, hfo, hfr, hor⟩ := scScratch_facts rd
-  have hcheck := reservationRamCheck_run flag rs1 js addr hf hr1 hram
+  have hcheck := reservationRamCheck_run flag rs1 js addr hf hr1 hload.ram
   have hvres : checked.vregs 33#7 = js.vregs 33#7 := by
     cases hd : JoltISA.isX0 rd <;> simp [checked, stateAfterVRegWrite, flag, scScratch, hd]
   have hcmp : JoltISA.Program.Run (scCompareRows flag 33#7 rs1) checked compared := by
@@ -61,7 +60,7 @@ theorem scdProgram_spec (rd rs1 rs2 : regidx) (js : SailJoltState) (addr src : B
       have hz : sign_extend (m := 64) 0#12 = 0#64 := rfl
       rw [hz, BitVec.add_zero]
     have h := JoltISA.ld_run_vreg_xreg (faultClass := .amo) old rs1 0#12 compared addr hr1
-      (by rw [hzero]; exact ha) ho (by rw [hzero]; exact hram) (by rw [hzero]; exact hl)
+      (by rw [hzero]; exact ha) ho (by rw [hzero]; exact ⟨hload.toLoadAddressOk.in_ram_or_io⟩)
     simpa only [loaded, value, hzero, stateAfterVRegWrite, compared, checked] using h
   have hvold : loaded.vregs old = value := by simp [loaded, stateAfterVRegWrite]
   have hvflag : loaded.vregs flag = bits := by
@@ -76,8 +75,8 @@ theorem scdProgram_spec (rd rs1 rs2 : regidx) (js : SailJoltState) (addr src : B
   have hstore : JoltISA.Mmu.store_doubleword addr choice selected = .ok (.Ok true) stored := by
     have haccepted : Assumptions.JoltRamStoreOk addr selected choice 8 :=
       hs.transfer rfl rfl rfl
-    have h := JoltISA.Mmu.store_doubleword_ram selected addr choice ha hram
-      (JoltISA.Mmu.effective_address_ok_of_store hram haccepted) haccepted.preserves_protected
+    have h := JoltISA.Mmu.store_doubleword_ram selected addr choice ha haccepted.ram
+      (JoltISA.Mmu.effective_address_ok_of_ramStore haccepted) haccepted.preserves_protected
     rw [JoltISA.Mmu.write_ram_doubleword_eq] at h
     exact h
   have hsd := reservationSd_run rs1 result selected addr choice stored hr1 hvalue ha hstore

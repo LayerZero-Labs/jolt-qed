@@ -1,8 +1,8 @@
 ---
 title: Plan for deterministic, non-succinct soundness
-updated: 2026-11-27
+updated: 2026-12-11
 rust_pin: 504dd78a2e99b1e2e641ab523e9258a45f086350
-lean_head: 85652fdb
+lean_head: b3928346
 ---
 
 Our goal is to make Jolt secure through formal verification. Each intermediate
@@ -19,7 +19,7 @@ Read these before beginning work:
 
 The issue writeups live in `LayerZero-Research/LZ-Notes` under `content/projects/jolt-qed/blog/`.
 
-## Current state (2026-11-27)
+## Current state (2026-12-11)
 
 The Jolt pin is `504dd78a2e99b1e2e641ab523e9258a45f086350`.
 Quang Dao re-pinned the constraints to Jolt `ff6fc6568` in PR #73.
@@ -37,6 +37,12 @@ The three flag-word restrictions and `tracerAddressChecks` were removed in the r
 The last restriction, `hostCallsSucceed`, is removed because every host call succeeds in the bytecode model (`InstructionFrame.execHostIO_result`), as in Jolt's tracer.
 `Layer5/SharedMemoryChecks` derives the admitted word's address and protected-value checks from the two new RAM claims.
 `JoltInstance.completeness` takes one premise about the instance, `setupSized`: its maximum padded trace length is at most `2^63`, so Jolt's default Dory setup exists.
+
+Since 2026-12-11 `AllConstraints` takes the untrusted-advice words as field elements, `untrustedAdvice : Nat → F`, as Jolt's verifier holds only a commitment to them and does not range-check them.
+Quang Dao's PR #75 made this change at `ff6fc6568`, and commit `b3928346` ports it to this branch.
+`JoltInstance.soundness` and `JoltInstance.sail_soundness` take `untrustedAdvice` instead of private inputs.
+`JoltInstance.completeness` concludes `AllConstraints` with the words of the untrusted-advice block of the run's initial RAM (`adviceBlockWords`).
+The old relation, with untrusted advice as bytes, is `AllConstraintsOnBytes`, and the old theorem is `JoltInstance.soundness_onBytes`.
 
 Inputs, advice, outputs, the I/O gap and ordinary RAM use one shared byte map.
 A halt records only its kind (`halted`); the public panic claim is compared with that kind at the end of the run, as Jolt's `take_jolt_device` does.
@@ -119,18 +125,23 @@ Track every new `sorry` in `model_review.md` under "Proofs owed".
 
 Read this before the layers below; the rest of this document fills it in.
 
-- **The relation.** `AllConstraints joltInstance privateInputs witness` is a
-  predicate on the witness alone, a table of field elements indexed by cycle.
-  The instance and private inputs enter only as fixed data: the expanded
-  bytecode, the initial RAM, the public I/O and the entry slot
-  (`ConstraintContext`). No trace appears in it.
+- **The relation.** `AllConstraints joltInstance untrustedAdvice witness` is a predicate on the witness alone, a table of field elements indexed by cycle.
+  The instance enters only as fixed data: the expanded bytecode, the initial RAM, the public I/O and the entry slot (`ConstraintContext`).
+  The committed untrusted-advice words `untrustedAdvice` replace the initial RAM in the untrusted-advice block.
+  No trace appears in it.
+- **Advice words.** The proof first reduces `AllConstraints` to the byte relation `AllConstraintsOnBytes`, where the untrusted advice is bytes (`UntrustedAdvice/Bytes.lean`).
+  Each committed word in the 64-bit range keeps its value and every other word becomes zero.
+  No row selects a word outside the 64-bit range.
+  A load reads a range-checked doubleword (`LoadWords.lean`), and a store to an advice word keeps its value and writes a register value (`RegisterWords.lean`).
+  Subtracting the difference from the RAM table keeps every constraint (`ShiftWitness.lean`).
+  The rest of the argument is about the byte relation.
 - **The language.** `JoltInstance.InLanguage` says there exist private inputs
   and an `HonestTrace` on them whose final device has the claimed outputs and
   panic flag (`matches_outputs`), which Jolt's prover accepts, and whose spoil
   asserts all pass. Stopping at the first explicit halt is part of `HonestTrace`
   itself.
 - **The existential.** The private inputs are the given untrusted advice and a tape built from the values the witness records at its tape-read cycles.
-  The given tape cannot be used: no constraint reads it (`AllConstraints.advice_tape_irrelevant`).
+  The given tape cannot be used: no constraint reads it (`AllConstraintsOnBytes.advice_tape_irrelevant`).
   The relaxed trace ends at the first explicit halt, or at padding or the last witness cycle if neither comes first.
   The rebuilt tape then gives an honest trace with the same source-level results.
 - **The connection, step 1.** For every retained cycle `t`, the witness's columns describe the relaxed trace's state before step `t`: the selected row, its live registers and its memory.
@@ -154,7 +165,9 @@ every source instruction with the same registers and memory (Layer 7).
 
 This section records the proof at Lean commit `7096dca`.
 The `ff6fc6568` re-pin later replaced the stall-based stopping rule with the explicit halt, removed the termination word and every temporary restriction, and made `sys_enable_experimental_extensions` a definition; see [Current re-pin](#current-re-pin-2026-11-25).
-The LD/MULHU attack that finding 1 of the 2026-10-29 audit suggested is blocked by constraints (11) and (41); the remaining advice-word gap is described in `model_review.md` ("Advice words in initial RAM").
+The LD/MULHU attack that finding 1 of the 2026-10-29 audit suggested is blocked by constraints (11) and (41).
+Since 2026-12-11 `AllConstraints` takes the untrusted-advice words as field elements.
+The remaining trusted-advice gap is described in `model_review.md` ("Advice words in initial RAM").
 
 At Lean HEAD `7096dca` on 2026-10-23, `JoltInstance.soundness` was proved, under the temporary restrictions, with no `sorry`.
 `lake build JoltBytecode JoltConstraints` passed then (8,832 jobs), and `#print axioms JoltInstance.soundness` listed only `propext`, `sys_enable_experimental_extensions`, `Classical.choice` and `Quot.sound`.
@@ -207,7 +220,8 @@ Temporaries 40–47 are dead at every source boundary, by `tempsReadAfterWrite`.
 
 ## Remaining work (2026-11-02)
 
-This plan is dated. Item 0 is done, finding 2 was resolved by the `ff6fc6568` re-pin, and finding 1 is now the advice-word gap in `model_review.md` ("Advice words in initial RAM").
+This plan is dated. Item 0 is done, finding 2 was resolved by the `ff6fc6568` re-pin, and finding 1 is resolved for untrusted advice since 2026-12-11.
+The trusted-advice part of finding 1 remains in `model_review.md` ("Advice words in initial RAM").
 
 0. Migrate the constraints to the `c6703570` ISA, as the eleven items in [constraints.md](../JoltConstraints/documentation/constraints.md#migration-outline) describe, then repair the dependent proofs and rebuild both libraries.
    Helper statements may change within the approved scope; the main statements do not.
@@ -330,7 +344,8 @@ Once the private inputs are chosen, nothing else is free: Jolt's tracer computes
 
 ### Choosing the private inputs
 
-Keep the `untrusted_advice` from the `privateInputs` supplied to `AllConstraints`; the context already binds initial RAM to those inputs.
+Keep the `untrusted_advice` from the `privateInputs` supplied to `AllConstraintsOnBytes`; the context already binds initial RAM to those inputs.
+`AllConstraints` reaches this relation first, with the advice bytes built from the committed words (`allConstraintsOnBytes_of_allConstraints`).
 The witness gives one answer at each tape read, and no constraint ties the answers to a tape.
 The proof runs on these answers under the relaxed semantics (Layer 5a), then rebuilds one tape from them (Layer 7):
 - The tape is the answers' low bytes, laid end to end in read order: 1 byte for `AdviceLB`, 2 for `AdviceLH`, 4 for `AdviceLW`, 8 for `AdviceLD`. It holds exactly the bytes read, so no read runs out.

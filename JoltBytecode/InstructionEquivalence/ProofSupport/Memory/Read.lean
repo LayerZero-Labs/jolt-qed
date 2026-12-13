@@ -456,10 +456,10 @@ theorem JoltISA.Mmu.load_doubleword_eq_sail (js : SailJoltState) (addr : BitVec 
     (hbytes : MemBytesPresentAt js.sail addr 8)
     (hpmp : Assumptions.LoadPmpOk addr 8 js.sail)
     (hmmio : Assumptions.NotReadableMmio addr 8 js.sail)
-    (hlegal : JoltISA.Mmu.effective_address_ok js.jolt_device addr.toNat false = true) :
+    (hjolt : Assumptions.JoltLoadAddressOk addr js) :
     JoltISA.Mmu.load_doubleword addr js =
       liftSail (vmem_read_addr (Virtaddr addr) 0 8 (Load Data) false false false) js := by
-  rw [JoltISA.Mmu.load_doubleword_ram js addr hda.align hmmio.ram hlegal]
+  rw [JoltISA.Mmu.load_doubleword_ok js addr hda.align hjolt]
   unfold liftSail
   rw [vmem_read_addr_dword_reduces addr js.sail hpriv hmprv hda hbytes hpmp hmmio,
     JoltISA.Mmu.ram_doubleword_eq_loaded_dword_at js.sail addr hbytes hda.no_ovf]
@@ -478,13 +478,12 @@ theorem ld_run_vreg_vreg_from_memory_read {faultClass : LoadFaultClass}
         (Load Data) false false false js.sail =
         .ok (Ok value) js.sail)
     (hvd : WritableVReg vd)
-    (h_ram : RAM_START_ADDRESS ≤ (js.vregs base + sign_extend (m := 64) imm).toNat)
     (hpriv : Assumptions.CurPrivilegeMachine js.sail)
     (hmprv : Assumptions.MstatusMprvZero js.sail)
     (hbytes : MemBytesPresentAt js.sail (js.vregs base + sign_extend (m := 64) imm) 8)
     (hpmp : Assumptions.LoadPmpOk (js.vregs base + sign_extend (m := 64) imm) 8 js.sail)
     (hmmio : Assumptions.NotReadableMmio (js.vregs base + sign_extend (m := 64) imm) 8 js.sail)
-    (hjolt : Assumptions.JoltRamLoadOk (js.vregs base + sign_extend (m := 64) imm) js) :
+    (hjolt : Assumptions.JoltLoadAddressOk (js.vregs base + sign_extend (m := 64) imm) js) :
     (execInstr (JoltISA.Encoded.LD faultClass (.vreg vd) (.vreg base) imm)).run js =
       .ok RETIRE_SUCCESS
         { js with
@@ -493,8 +492,7 @@ theorem ld_run_vreg_vreg_from_memory_read {faultClass : LoadFaultClass}
   rw [vmem_read_addr_dword_reduces _ js.sail hpriv hmprv hda hbytes hpmp hmmio] at h
   rw [← JoltISA.Mmu.ram_doubleword_eq_loaded_dword_at js.sail _ hbytes hda.no_ovf] at h
   cases h
-  exact ld_run_vreg_vreg vd base imm js h_align hvd h_ram
-    (Mmu.effective_address_ok_of_load h_ram hjolt)
+  exact ld_run_vreg_vreg vd base imm js h_align hvd hjolt
 
 -- The same, from an architectural-register base.
 theorem ld_run_vreg_xreg_from_memory_read {faultClass : LoadFaultClass}
@@ -508,13 +506,12 @@ theorem ld_run_vreg_xreg_from_memory_read {faultClass : LoadFaultClass}
         (Load Data) false false false js.sail =
         .ok (Ok value) js.sail)
     (hvd : WritableVReg vd)
-    (h_ram : RAM_START_ADDRESS ≤ (baseValue + sign_extend (m := 64) imm).toNat)
     (hpriv : Assumptions.CurPrivilegeMachine js.sail)
     (hmprv : Assumptions.MstatusMprvZero js.sail)
     (hbytes : MemBytesPresentAt js.sail (baseValue + sign_extend (m := 64) imm) 8)
     (hpmp : Assumptions.LoadPmpOk (baseValue + sign_extend (m := 64) imm) 8 js.sail)
     (hmmio : Assumptions.NotReadableMmio (baseValue + sign_extend (m := 64) imm) 8 js.sail)
-    (hjolt : Assumptions.JoltRamLoadOk (baseValue + sign_extend (m := 64) imm) js) :
+    (hjolt : Assumptions.JoltLoadAddressOk (baseValue + sign_extend (m := 64) imm) js) :
     (execInstr (JoltISA.Encoded.LD faultClass (.vreg vd) (.xreg base) imm)).run js =
       .ok RETIRE_SUCCESS
         { js with
@@ -523,8 +520,7 @@ theorem ld_run_vreg_xreg_from_memory_read {faultClass : LoadFaultClass}
   rw [vmem_read_addr_dword_reduces _ js.sail hpriv hmprv hda hbytes hpmp hmmio] at hread
   rw [← JoltISA.Mmu.ram_doubleword_eq_loaded_dword_at js.sail _ hbytes hda.no_ovf] at hread
   cases hread
-  exact ld_run_vreg_xreg vd base imm js baseValue hbase h_align hvd h_ram
-    (Mmu.effective_address_ok_of_load h_ram hjolt)
+  exact ld_run_vreg_xreg vd base imm js baseValue hbase h_align hvd hjolt
 
 end JoltISA
 
@@ -598,7 +594,7 @@ theorem vreg_LD_run_of_aligned_dword_phys
     (hpmp : Assumptions.LoadPmpOk addr 8 js.sail)
     (hmmio : Assumptions.NotReadableMmio addr 8 js.sail)
     (hvd : WritableVReg vd)
-    (hjolt : Assumptions.JoltRamLoadOk addr js) :
+    (hjolt : Assumptions.JoltLoadAddressOk addr js) :
     (JoltISA.execInstr (JoltISA.Encoded.LD faultClass (.vreg vd) (.vreg vs1) 0)).run js = .ok RETIRE_SUCCESS
       { js with
         vregs := fun r =>
@@ -608,8 +604,7 @@ theorem vreg_LD_run_of_aligned_dword_phys
     rw [hvs1, h0]
     simp
   have hrun := JoltISA.ld_run_vreg_vreg (faultClass := faultClass) vd vs1 0 js
-    (by rw [haddr]; exact haligned.align) hvd (by rw [haddr]; exact hmmio.ram)
-    (by rw [haddr]; exact JoltISA.Mmu.effective_address_ok_of_load hmmio.ram hjolt)
+    (by rw [haddr]; exact haligned.align) hvd (by rw [haddr]; exact hjolt)
   rw [hrun, haddr, JoltISA.Mmu.ram_doubleword_eq_loaded_dword_at js.sail addr hbytes haligned.no_ovf]
 
 end
