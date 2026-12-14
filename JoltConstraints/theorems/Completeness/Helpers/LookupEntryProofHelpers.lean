@@ -164,7 +164,7 @@ theorem lookupEntryCorrect_Andn (row : HonestTraceRow bytecode)
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .Andn) :
     LookupEntryCorrect F .Andn row := by
   lookup_cases
-  all_goals simp only [andn_entry, jolt_andn_value]
+  simp only [andn_entry, jolt_andn_value]
 
 theorem lookupEntryCorrect_SignedLessThan (row : HonestTraceRow bytecode)
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .SignedLessThan) :
@@ -184,14 +184,14 @@ theorem lookupEntryCorrect_SignedGreaterThanEqual (row : HonestTraceRow bytecode
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .SignedGreaterThanEqual) :
     LookupEntryCorrect F .SignedGreaterThanEqual row := by
   lookup_cases
-  all_goals simp only [signedGreaterThanEqual_entry, cast_ite_one_zero,
+  simp only [signedGreaterThanEqual_entry, cast_ite_one_zero,
     JoltISA.branchDecisionPure, zopz0zKzJ_s, decide_eq_true_eq]
 
 theorem lookupEntryCorrect_UnsignedGreaterThanEqual (row : HonestTraceRow bytecode)
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .UnsignedGreaterThanEqual) :
     LookupEntryCorrect F .UnsignedGreaterThanEqual row := by
   lookup_cases
-  all_goals simp only [unsignedGreaterThanEqual_entry, cast_ite_one_zero,
+  simp only [unsignedGreaterThanEqual_entry, cast_ite_one_zero,
     JoltISA.branchDecisionPure, zopz0zKzJ_u, decide_eq_true_eq, toNatInt_ge]
 
 theorem lookupEntryCorrect_Equal (row : HonestTraceRow bytecode)
@@ -205,7 +205,7 @@ theorem lookupEntryCorrect_NotEqual (row : HonestTraceRow bytecode)
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .NotEqual) :
     LookupEntryCorrect F .NotEqual row := by
   lookup_cases
-  all_goals simp only [notEqual_entry, cast_ite_one_zero, JoltISA.branchDecisionPure,
+  simp only [notEqual_entry, cast_ite_one_zero, JoltISA.branchDecisionPure,
     bne_iff_ne, ne_eq]
 
 end tables
@@ -355,7 +355,7 @@ theorem lookupEntryCorrect_Pow2 (row : HonestTraceRow bytecode)
   lookup_cases
   all_goals simp only [pow2_entry, jolt_virtual_pow2_value, jolt_virtual_pow2i_value]
   all_goals congr 4
-  all_goals simp [BitVec.toNat_setWidth, Nat.mod_mod_of_dvd]
+  simp [BitVec.toNat_setWidth, Nat.mod_mod_of_dvd]
 
 theorem lookupEntryCorrect_Pow2W (row : HonestTraceRow bytecode)
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .Pow2W) :
@@ -363,7 +363,7 @@ theorem lookupEntryCorrect_Pow2W (row : HonestTraceRow bytecode)
   lookup_cases
   all_goals simp only [pow2W_entry, jolt_virtual_pow2w_value, jolt_virtual_pow2iw_value]
   all_goals congr 4
-  all_goals simp [BitVec.toNat_setWidth, Nat.mod_mod_of_dvd]
+  simp [BitVec.toNat_setWidth, Nat.mod_mod_of_dvd]
 
 theorem lookupEntryCorrect_ShiftRightBitmask (row : HonestTraceRow bytecode)
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .ShiftRightBitmask) :
@@ -768,13 +768,13 @@ theorem lookupEntryCorrect_Pext (row : HonestTraceRow bytecode)
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .Pext) :
     LookupEntryCorrect F .Pext row := by
   lookup_cases
-  all_goals simp only [pextTableEntry, uninterleave_interleave, pext_eq_jolt_virtual_pext_value]
+  simp only [pextTableEntry, uninterleave_interleave, pext_eq_jolt_virtual_pext_value]
 
 theorem lookupEntryCorrect_PextSigned (row : HonestTraceRow bytecode)
     (h : JoltMetadata.lookupTable (rowInstruction row) = some .PextSigned) :
     LookupEntryCorrect F .PextSigned row := by
   lookup_cases
-  all_goals simp only [pextSignedTableEntry, uninterleave_interleave,
+  simp only [pextSignedTableEntry, uninterleave_interleave,
     pextSigned_eq_jolt_virtual_pext_signed_value]
 
 theorem lookupEntryCorrect_UnsignedLessThanEqual (row : HonestTraceRow bytecode)

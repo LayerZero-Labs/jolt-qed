@@ -164,7 +164,7 @@ theorem honestWitness_rightLookupAdd
             TraceWitness.Rs2Value, TraceWitness.Imm, TraceWitness.UnexpandedPC,
             JoltMetadata.hasCombinedLookupOperands, JoltMetadata.opcodeFlag,
             JoltMetadata.instructionFlag, addWide_mod, hi, h]
-        all_goals (try simp [addWide_cast, narrow_mod_128, JoltMetadata.immediate])
+        all_goals (simp [addWide_cast, narrow_mod_128, JoltMetadata.immediate])
         all_goals first
         | exact floor_lookup_sum trace t.val h (by simp [floorAccess?, hi])
         | (simp [masked_mod_128]; norm_cast)

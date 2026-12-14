@@ -214,7 +214,7 @@ theorem ordinary_instruction (instr : Instr)
   all_goals try exact False.elim (hstore _ _ _ rfl)
   all_goals try exact False.elim (hhost rfl)
   all_goals simp only [execInstr, execHalt]
-  all_goals try jolt_pc_auto
+  all_goals jolt_pc_auto
 
 end JoltPCFrame
 

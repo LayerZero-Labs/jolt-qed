@@ -59,17 +59,3 @@ theorem JoltField.of_ringChar_eq_akitaModulus {F : Type} [Field F]
   unfold JoltField
   rw [characteristic]
   exact akitaModulus_above
-
-/-- The integers modulo Akita's prime form a `JoltField`. Primality is the
-hypothesis that makes `ZMod akitaModulus` a field; Jolt checks it with a
-Pocklington certificate in HOL Light (a16z/jolt#2403). -/
-theorem JoltField.zmod_akitaModulus [Fact akitaModulus.Prime] :
-    JoltField (ZMod akitaModulus) :=
-  JoltField.of_ringChar_eq_akitaModulus (ZMod.ringChar_zmod_n akitaModulus)
-
-/-- The integers modulo BN254's scalar prime form a `JoltField`. -/
-theorem JoltField.zmod_bn254ScalarModulus [Fact bn254ScalarModulus.Prime] :
-    JoltField (ZMod bn254ScalarModulus) := by
-  unfold JoltField
-  rw [ZMod.ringChar_zmod_n]
-  exact bn254ScalarModulus_above
