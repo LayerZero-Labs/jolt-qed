@@ -266,7 +266,7 @@ theorem jump_to_retires (target : BitVec 64) (sail after : SailState)
             Bool.false_eq_true, ↓reduceIte, set_next_pc, LeanRV64D.writeReg, bind,
             EStateM.bind, pure, EStateM.pure] at runs <;>
           cases runs
-        all_goals rfl
+        rfl
   · simp only [evenTarget, throw, throwThe] at runs
     cases runs
 
@@ -456,7 +456,7 @@ theorem readable_of_present (sail : SailState) (present : AllRegistersPresent sa
   have small : index.toNat < 32 := index.isLt
   generalize index.toNat = number at small ⊢
   interval_cases number
-  all_goals try simp only
+  all_goals simp only
   · -- x0 is read as zero without looking it up
     exact ⟨_, rfl⟩
   all_goals
@@ -565,7 +565,7 @@ theorem readSrc_value (source : JoltISA.Src) (state after : SailJoltState) (valu
       generalize registerNumber : index.toNat = number at small readResult
       simp only [registerNumber]
       interval_cases number
-      all_goals try simp only at readResult ⊢
+      all_goals simp only at readResult ⊢
       · cases readResult
         rfl
       all_goals
@@ -625,7 +625,7 @@ theorem init_state_sourceValue (entryAddress : BitVec 64) (ram : Array (BitVec 8
     simp only [registerNumber]
     interval_cases number
     -- x0 reads as 0 directly; every other register holds its initial value, 0
-    all_goals try simp only
+    all_goals simp only
     all_goals
       rw [init_state_register]
       · rfl

@@ -108,7 +108,7 @@ theorem soundness_execution_prefix_agreement {F : Type} [Field F]
   clear empty
   generalize remainingEq : params.traceLength - run.rows.size = remaining
   induction remaining using Nat.strong_induction_on generalizing run with
-  | h remaining ih =>
+  | _ remaining ih =>
     have rowsBound := boundary.represents.rowsBound
     by_cases cut : run.rows.size = params.traceLength ∨
         ∃ bound : run.rows.size < params.traceLength,

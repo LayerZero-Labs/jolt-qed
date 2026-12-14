@@ -221,11 +221,11 @@ theorem ordinary_instruction (instr : Instr)
       simp only [hr] at h
       exact (bind_rule (write_rule dst value) (fun _ => pure_rule _))
         { s with adviceTape := tape } t v h
-  all_goals try (simp only [JoltMetadata.opcodeFlag, Bool.true_eq_false] at hload hstore)
+  all_goals (simp only [JoltMetadata.opcodeFlag, Bool.true_eq_false] at hload hstore)
   all_goals try exact False.elim (hhost rfl)
-  all_goals try (simp [JoltMetadata.opcodeFlag, JoltMetadata.instructionFlag] at hcontrol)
+  all_goals (simp [JoltMetadata.opcodeFlag, JoltMetadata.instructionFlag] at hcontrol)
   all_goals simp only [execInstr]
-  all_goals try jolt_nextpc_auto
+  all_goals jolt_nextpc_auto
 
 def BranchTaken (instr : Instr) (s : SailJoltState) : Bool :=
   match instr with
@@ -238,7 +238,7 @@ theorem branch_not_taken (instr : Instr) (s t : SailJoltState)
     (hbranch : JoltMetadata.instructionFlag instr .Branch = true)
     (hnot : BranchTaken instr s = false)
     (hexec : execInstr instr s = .ok (.Retire_Success ()) t) : t = s := by
-  cases instr <;> try (simp [JoltMetadata.instructionFlag] at hbranch)
+  cases instr <;> (simp [JoltMetadata.instructionFlag] at hbranch)
   all_goals
     simp only [execInstr] at hexec
     have hleft := lookup_read_bind _ _ _ _ _ hexec

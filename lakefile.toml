@@ -8,7 +8,7 @@ pp.unicode.fun = true
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4"
-rev = "v4.35.0"
+rev = "v4.36.0"
 
 [[require]]
 name = "Sail"
@@ -16,7 +16,7 @@ git = "https://github.com/rems-project/lean-sail"
 rev = "v8"
 
 # allowNonModules only silences a Lake warning; it fixes nothing.
-# Mathlib v4.35 is written for Lean's module system, and Lake warns whenever a
+# Mathlib (since v4.35) is written for Lean's module system, and Lake warns whenever a
 # file without a `module` header imports it. Our files cannot become modules yet:
 # Lean refuses to let a module file import a non-module file, and almost all of
 # them depend on the generated LeanRV64D and the Sail package, which are not

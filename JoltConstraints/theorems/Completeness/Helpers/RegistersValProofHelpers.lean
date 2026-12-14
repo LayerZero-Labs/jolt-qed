@@ -698,7 +698,7 @@ theorem register42_instruction_preserves_other
         (hne _ rfl) hready hexec
   all_goals try
     (exact register42_branch_preserves_sourceValue _ _ src _ _ s t hexec)
-  all_goals try
+  all_goals
     (have hs : t = s := by
       apply (show Register42ReadOnly.Preserves _ from ?_) s t _ hexec
       register42_readOnly_auto

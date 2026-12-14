@@ -399,7 +399,7 @@ theorem tracks_hostIO : Tracks execHostIO := by
     simp only [hload, sourceValue_synced h, h.host]
   · dsimp only
     jolt_tracks
-    all_goals exact tracks_tape_modify (fun tape => { tape with bytes := tape.bytes ++ _ })
+    exact tracks_tape_modify (fun tape => { tape with bytes := tape.bytes ++ _ })
 
 theorem tracks_adviceLoad (rd : Dst) (n : BitVec 64) :
     Tracks (execInstr (.VirtualAdviceLoad rd n)) := by

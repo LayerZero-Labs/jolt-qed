@@ -1,8 +1,7 @@
 /-
 Primality of Jolt's two field moduli, proved by Pratt (Lucas) certificates.
-With these instances in scope, `JoltField.zmod_akitaModulus` and
-`JoltField.zmod_bn254ScalarModulus` from `Soundness/Assumptions.lean` hold with
-no hypotheses: both production fields satisfy the soundness theorem's field premise.
+With these instances in scope, `JoltField.akita` and `JoltField.bn254` below hold
+with no hypotheses: both production fields satisfy the soundness theorem's field premise.
 -/
 import JoltConstraints.theorems.Soundness.Assumptions
 import JoltConstraints.theorems.Vendor.PrattCertificate
@@ -65,8 +64,10 @@ instance bn254ScalarModulus_fact_prime : Fact bn254ScalarModulus.Prime :=
 
 /-- Akita's field satisfies the soundness theorem's field premise. -/
 theorem JoltField.akita : JoltField (ZMod akitaModulus) :=
-  JoltField.zmod_akitaModulus
+  JoltField.of_ringChar_eq_akitaModulus (ZMod.ringChar_zmod_n akitaModulus)
 
 /-- BN254's scalar field satisfies the soundness theorem's field premise. -/
-theorem JoltField.bn254 : JoltField (ZMod bn254ScalarModulus) :=
-  JoltField.zmod_bn254ScalarModulus
+theorem JoltField.bn254 : JoltField (ZMod bn254ScalarModulus) := by
+  unfold JoltField
+  rw [ZMod.ringChar_zmod_n]
+  exact bn254ScalarModulus_above

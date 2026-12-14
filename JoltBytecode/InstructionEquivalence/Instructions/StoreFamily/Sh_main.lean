@@ -23,7 +23,6 @@ keeps the same proof architecture visible:
 -/
 
 set_option linter.unusedVariables false
-set_option mvcgen.warning false
 
 open Sail Sail.ConcurrencyInterfaceV1 Sail.ConcurrencyInterfaceV1.PreSail LeanRV64D LeanRV64D.Functions
 open virtaddr MemoryAccessType mem_payload
