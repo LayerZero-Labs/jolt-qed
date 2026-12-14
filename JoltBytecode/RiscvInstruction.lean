@@ -661,204 +661,205 @@ def equivalenceStatement :
     give me the proof of the equivalence statement-/
 theorem equivalenceStatement_holds :
     (instr : RiscvInstruction) →
+    (notEbreak : instr ≠ .EBREAK) →
     (js : SailJoltState) →
     (h : equivAssumptions instr js) →
     equivalenceStatement instr js h
-  | .ADDW rd rs1 rs2, js, h =>
+  | .ADDW rd rs1 rs2, _, js, h =>
       Natives.addwInstr_eq_sail rs2 rs1 rd js h
-  | .DIV rd rs1 rs2 quotient, js, h =>
+  | .DIV rd rs1 rs2 quotient, _, js, h =>
       divProgram_eq_sail rs2 rs1 rd quotient js h
-  | .DIVU rd rs1 rs2 quotient, js, h =>
+  | .DIVU rd rs1 rs2 quotient, _, js, h =>
       divuProgram_eq_sail rs2 rs1 rd quotient js h
-  | .REM rd rs1 rs2 quotientMagnitude, js, h =>
+  | .REM rd rs1 rs2 quotientMagnitude, _, js, h =>
       remProgram_eq_sail rs2 rs1 rd quotientMagnitude js h
-  | .REMU rd rs1 rs2 quotient, js, h =>
+  | .REMU rd rs1 rs2 quotient, _, js, h =>
       remuProgram_eq_sail rs2 rs1 rd quotient js h
-  | .DIVW rd rs1 rs2 quotient, js, h =>
+  | .DIVW rd rs1 rs2 quotient, _, js, h =>
       divwProgram_eq_sail rs2 rs1 rd quotient js h
-  | .DIVUW rd rs1 rs2 quotient, js, h =>
+  | .DIVUW rd rs1 rs2 quotient, _, js, h =>
       divuwProgram_eq_sail rs2 rs1 rd quotient js h
-  | .REMW rd rs1 rs2 quotientMagnitude, js, h =>
+  | .REMW rd rs1 rs2 quotientMagnitude, _, js, h =>
       remwProgram_eq_sail rs2 rs1 rd quotientMagnitude js h
-  | .REMUW rd rs1 rs2 quotient, js, h =>
+  | .REMUW rd rs1 rs2 quotient, _, js, h =>
       remuwProgram_eq_sail rs2 rs1 rd quotient js h
-  | .LUI rd imm, js, h =>
+  | .LUI rd imm, _, js, h =>
       Natives.luiInstr_eq_sail imm rd js h
-  | .AUIPC rd imm, js, h =>
+  | .AUIPC rd imm, _, js, h =>
       Natives.auipcInstr_eq_sail imm rd js h
-  | .LB rd rs1 imm, js, h =>
+  | .LB rd rs1 imm, _, js, h =>
       LB_main.lbProgram_eq_sail imm rs1 rd js h
-  | .LH rd rs1 imm, js, h =>
+  | .LH rd rs1 imm, _, js, h =>
       LH_main.lhProgram_eq_sail imm rs1 rd js h
-  | .LW rd rs1 imm, js, h =>
+  | .LW rd rs1 imm, _, js, h =>
       LW_main.lwProgram_eq_sail imm rs1 rd js h
-  | .LBU rd rs1 imm, js, h =>
+  | .LBU rd rs1 imm, _, js, h =>
       LBU_main.lbuProgram_eq_sail imm rs1 rd js h
-  | .LHU rd rs1 imm, js, h =>
+  | .LHU rd rs1 imm, _, js, h =>
       LHU_main.lhuProgram_eq_sail imm rs1 rd js h
-  | .ADDI rd rs1 imm, js, h =>
+  | .ADDI rd rs1 imm, _, js, h =>
       Natives.addiInstr_eq_sail imm rs1 rd js h
-  | .SLTI rd rs1 imm, js, h =>
+  | .SLTI rd rs1 imm, _, js, h =>
       Natives.sltiInstr_eq_sail imm rs1 rd js h
-  | .SLTIU rd rs1 imm, js, h =>
+  | .SLTIU rd rs1 imm, _, js, h =>
       Natives.sltiuInstr_eq_sail imm rs1 rd js h
-  | .XORI rd rs1 imm, js, h =>
+  | .XORI rd rs1 imm, _, js, h =>
       Natives.xoriInstr_eq_sail imm rs1 rd js h
-  | .ORI rd rs1 imm, js, h =>
+  | .ORI rd rs1 imm, _, js, h =>
       Natives.oriInstr_eq_sail imm rs1 rd js h
-  | .ANDI rd rs1 imm, js, h =>
+  | .ANDI rd rs1 imm, _, js, h =>
       Natives.andiInstr_eq_sail imm rs1 rd js h
-  | .SLLI rd rs1 shamt, js, h =>
+  | .SLLI rd rs1 shamt, _, js, h =>
       slliProgram_eq_sail shamt rs1 rd js h
-  | .SRLI rd rs1 shamt, js, h =>
+  | .SRLI rd rs1 shamt, _, js, h =>
       srliProgram_eq_sail shamt rs1 rd js h
-  | .SRAI rd rs1 shamt, js, h =>
+  | .SRAI rd rs1 shamt, _, js, h =>
       sraiProgram_eq_sail shamt rs1 rd js h
-  | .ADD rd rs1 rs2, js, h =>
+  | .ADD rd rs1 rs2, _, js, h =>
       Natives.addInstr_eq_sail rs2 rs1 rd js h
-  | .SUB rd rs1 rs2, js, h =>
+  | .SUB rd rs1 rs2, _, js, h =>
       Natives.subInstr_eq_sail rs2 rs1 rd js h
-  | .SLL rd rs1 rs2, js, h =>
+  | .SLL rd rs1 rs2, _, js, h =>
       sllProgram_eq_sail rs2 rs1 rd js h
-  | .SLT rd rs1 rs2, js, h =>
+  | .SLT rd rs1 rs2, _, js, h =>
       Natives.sltInstr_eq_sail rs2 rs1 rd js h
-  | .SLTU rd rs1 rs2, js, h =>
+  | .SLTU rd rs1 rs2, _, js, h =>
       Natives.sltuInstr_eq_sail rs2 rs1 rd js h
-  | .XOR rd rs1 rs2, js, h =>
+  | .XOR rd rs1 rs2, _, js, h =>
       Natives.xorInstr_eq_sail rs2 rs1 rd js h
-  | .SRL rd rs1 rs2, js, h =>
+  | .SRL rd rs1 rs2, _, js, h =>
       srlProgram_eq_sail rs2 rs1 rd js h
-  | .SRA rd rs1 rs2, js, h =>
+  | .SRA rd rs1 rs2, _, js, h =>
       sraProgram_eq_sail rs2 rs1 rd js h
-  | .OR rd rs1 rs2, js, h =>
+  | .OR rd rs1 rs2, _, js, h =>
       Natives.orInstr_eq_sail rs2 rs1 rd js h
-  | .AND rd rs1 rs2, js, h =>
+  | .AND rd rs1 rs2, _, js, h =>
       Natives.andInstr_eq_sail rs2 rs1 rd js h
-  | .ANDN rd rs1 rs2, js, h =>
+  | .ANDN rd rs1 rs2, _, js, h =>
       Natives.andnInstr_eq_sail rs2 rs1 rd js h
-  | .LWU rd rs1 imm, js, h =>
+  | .LWU rd rs1 imm, _, js, h =>
       LWU_main.lwuProgram_eq_sail imm rs1 rd js h
-  | .LD rd rs1 imm, js, h =>
+  | .LD rd rs1 imm, _, js, h =>
       Natives.ldInstr_eq_sail imm rs1 rd js h
-  | .ADDIW rd rs1 imm, js, h =>
+  | .ADDIW rd rs1 imm, _, js, h =>
       Natives.addiwInstr_eq_sail imm rs1 rd js h
-  | .SLLIW rd rs1 shamt, js, h =>
+  | .SLLIW rd rs1 shamt, _, js, h =>
       slliwProgram_eq_sail shamt rs1 rd js h
-  | .SRLIW rd rs1 shamt, js, h =>
+  | .SRLIW rd rs1 shamt, _, js, h =>
       srliwProgram_eq_sail shamt rs1 rd js h
-  | .SRAIW rd rs1 shamt, js, h =>
+  | .SRAIW rd rs1 shamt, _, js, h =>
       sraiwProgram_eq_sail shamt rs1 rd js h
-  | .SUBW rd rs1 rs2, js, h =>
+  | .SUBW rd rs1 rs2, _, js, h =>
       Natives.subwInstr_eq_sail rs2 rs1 rd js h
-  | .SLLW rd rs1 rs2, js, h =>
+  | .SLLW rd rs1 rs2, _, js, h =>
       sllwProgram_eq_sail rs2 rs1 rd js h
-  | .SRLW rd rs1 rs2, js, h =>
+  | .SRLW rd rs1 rs2, _, js, h =>
       srlwProgram_eq_sail rs2 rs1 rd js h
-  | .SRAW rd rs1 rs2, js, h =>
+  | .SRAW rd rs1 rs2, _, js, h =>
       srawProgram_eq_sail rs2 rs1 rd js h
-  | .MUL rd rs1 rs2, js, h =>
+  | .MUL rd rs1 rs2, _, js, h =>
       Natives.mulInstr_eq_sail rs2 rs1 rd js h
-  | .MULH rd rs1 rs2, js, h =>
+  | .MULH rd rs1 rs2, _, js, h =>
       mulhProgram_eq_sail rs2 rs1 rd js h
-  | .MULHU rd rs1 rs2, js, h =>
+  | .MULHU rd rs1 rs2, _, js, h =>
       Natives.mulhuInstr_eq_sail rs2 rs1 rd js h
-  | .MULHSU rd rs1 rs2, js, h =>
+  | .MULHSU rd rs1 rs2, _, js, h =>
       mulhsuProgram_eq_sail rs2 rs1 rd js h
-  | .MULW rd rs1 rs2, js, h =>
+  | .MULW rd rs1 rs2, _, js, h =>
       Natives.mulwInstr_eq_sail rs2 rs1 rd js h
-  | .SB rs2 rs1 imm, js, h =>
+  | .SB rs2 rs1 imm, _, js, h =>
       SB_main.sbProgram_eq_sail imm rs2 rs1 js h
-  | .SH rs2 rs1 imm, js, h =>
+  | .SH rs2 rs1 imm, _, js, h =>
       SH_main.shProgram_eq_sail imm rs2 rs1 js h
-  | .SW rs2 rs1 imm, js, h =>
+  | .SW rs2 rs1 imm, _, js, h =>
       SW_main.swProgram_eq_sail imm rs2 rs1 js h
-  | .SD rs2 rs1 imm, js, h =>
+  | .SD rs2 rs1 imm, _, js, h =>
       Natives.sdInstr_eq_sail imm rs2 rs1 js h
-  | .AMOSWAP_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOSWAP_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoswapwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOADD_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOADD_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoaddwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOXOR_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOXOR_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoxorwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOAND_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOAND_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoandwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOOR_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOOR_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoorwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOMIN_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOMIN_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amominwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOMAX_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOMAX_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amomaxwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOMINU_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOMINU_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amominuwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOMAXU_W rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOMAXU_W rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amomaxuwProgram_eq_sail rs2 rs1 rd js h
-  | .AMOSWAP_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOSWAP_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoswapdProgram_eq_sail rs2 rs1 rd js h
-  | .AMOADD_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOADD_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoadddProgram_eq_sail rs2 rs1 rd js h
-  | .AMOXOR_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOXOR_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoxordProgram_eq_sail rs2 rs1 rd js h
-  | .AMOAND_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOAND_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoanddProgram_eq_sail rs2 rs1 rd js h
-  | .AMOOR_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOOR_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amoordProgram_eq_sail rs2 rs1 rd js h
-  | .AMOMIN_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOMIN_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amomindProgram_eq_sail rs2 rs1 rd js h
-  | .AMOMAX_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOMAX_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amomaxdProgram_eq_sail rs2 rs1 rd js h
-  | .AMOMINU_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOMINU_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amominudProgram_eq_sail rs2 rs1 rd js h
-  | .AMOMAXU_D rd rs1 rs2 _aq _rl, js, h =>
+  | .AMOMAXU_D rd rs1 rs2 _aq _rl, _, js, h =>
       AtomicFamily.amomaxudProgram_eq_sail rs2 rs1 rd js h
-    | .JAL rd imm, js, h =>
+    | .JAL rd imm, _, js, h =>
       Natives.jalInstr_eq_sail imm rd js h
-  | .JALR rd rs1 imm, js, h =>
+  | .JALR rd rs1 imm, _, js, h =>
       Natives.jalrInstr_eq_sail imm rs1 rd js h
-  | .BEQ rs1 rs2 imm, js, h =>
+  | .BEQ rs1 rs2 imm, _, js, h =>
       Natives.beqInstr_eq_sail imm rs2 rs1 js h
-  | .BNE rs1 rs2 imm, js, h =>
+  | .BNE rs1 rs2 imm, _, js, h =>
       Natives.bneInstr_eq_sail imm rs2 rs1 js h
-  | .BLT rs1 rs2 imm, js, h =>
+  | .BLT rs1 rs2 imm, _, js, h =>
       Natives.bltInstr_eq_sail imm rs2 rs1 js h
-  | .BGE rs1 rs2 imm, js, h =>
+  | .BGE rs1 rs2 imm, _, js, h =>
       Natives.bgeInstr_eq_sail imm rs2 rs1 js h
-  | .BLTU rs1 rs2 imm, js, h =>
+  | .BLTU rs1 rs2 imm, _, js, h =>
       Natives.bltuInstr_eq_sail imm rs2 rs1 js h
-  | .BGEU rs1 rs2 imm, js, h =>
+  | .BGEU rs1 rs2 imm, _, js, h =>
       Natives.bgeuInstr_eq_sail imm rs2 rs1 js h
-  | .FENCE, js, h =>
+  | .FENCE, _, js, h =>
       Natives.fenceInstr_eq_sail js h
   -- This will be proved shortly, once we confirm Jolt has the right set of assumptions.
-  | .CSRRW rd csr rs1, js, h =>
+  | .CSRRW rd csr rs1, _, js, h =>
       System.csrrwProgram_eq_sail_projected js csr rs1 rd h
-  | .CSRRS rd csr rs1, js, h =>
+  | .CSRRS rd csr rs1, _, js, h =>
       System.csrrsProgram_eq_sail_projected js csr rs1 rd h
-  | .CSRRC rd csr rs1, js, h =>
+  | .CSRRC rd csr rs1, _, js, h =>
       System.csrrcProgram_eq_sail_projected js csr rs1 rd h
-  | .CSRRWI rd csr uimm, js, h =>
+  | .CSRRWI rd csr uimm, _, js, h =>
       System.csrrwiProgram_eq_sail_projected js csr uimm rd h
-  | .CSRRSI rd csr uimm, js, h =>
+  | .CSRRSI rd csr uimm, _, js, h =>
       System.csrrsiProgram_eq_sail_projected js csr uimm rd h
-  | .CSRRCI rd csr uimm, js, h =>
+  | .CSRRCI rd csr uimm, _, js, h =>
       System.csrrciProgram_eq_sail_projected js csr uimm rd h
   -- Jolt does not support User mode even with user extension enabled.
   -- See: https://randomwalks.xyz/blog/csrrw-bug/#mret-issue
-  | .MRET, js, h =>
+  | .MRET, _, js, h =>
       System.mretProgram_eq_sail_projected js h
-  | .ECALL, js, h =>
+  | .ECALL, _, js, h =>
       System.ecallProgram_eq_sail_projected js h
-  | .EBREAK, _js, _h => by
-      sorry
+  | .EBREAK, notEbreak, _, _ =>
+      absurd rfl notEbreak
    --- Cannot be proven :-( due to opaque axioms for 
    -- load_reservation
    -- cancel_resevation 
    -- match_reservation 
-  | .LR_W rd rs1 aq rl, js, h =>
+  | .LR_W rd rs1 aq rl, _, js, h =>
       System.lrwProgram_eq_sail_projected rd rs1 aq rl js h
-  | .SC_W rd rs1 rs2 aq rl, js, h =>
+  | .SC_W rd rs1 rs2 aq rl, _, js, h =>
       System.scwProgram_eq_sail_projected rd rs1 rs2 aq rl js h
-  | .LR_D rd rs1 aq rl, js, h =>
+  | .LR_D rd rs1 aq rl, _, js, h =>
       System.lrdProgram_eq_sail_projected rd rs1 aq rl js h
-  | .SC_D rd rs1 rs2 aq rl, js, h =>
+  | .SC_D rd rs1 rs2 aq rl, _, js, h =>
       System.scdProgram_eq_sail_projected rd rs1 rs2 aq rl js h
 end RiscvInstruction

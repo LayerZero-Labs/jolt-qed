@@ -249,53 +249,53 @@ theorem rows_execute (i : RiscvInstruction) (ast : instruction) (hm : i.SailMatc
   case EBREAK => exact absurd rfl notEbreak
   case FENCE =>
     exact fence_execute hm (native_run runs rfl rfl)
-      (RiscvInstruction.equivalenceStatement_holds .FENCE Q h) linked
+      (RiscvInstruction.equivalenceStatement_holds .FENCE notEbreak Q h) linked
   case DIV rd rs1 rs2 q =>
     rw [linked]
     exact div_style (prog := JoltISA.divProgramAuto rd rs1 rs2) runs (by advice_shape)
-      (fun b => RiscvInstruction.equivalenceStatement_holds (.DIV rd rs1 rs2 b) Q h)
+      (fun b => RiscvInstruction.equivalenceStatement_holds (.DIV rd rs1 rs2 b) nofun Q h)
   case DIVU rd rs1 rs2 q =>
     rw [linked]
     exact div_style (prog := JoltISA.divuProgramAuto rd rs1 rs2) runs (by advice_shape)
-      (fun b => RiscvInstruction.equivalenceStatement_holds (.DIVU rd rs1 rs2 b) Q h)
+      (fun b => RiscvInstruction.equivalenceStatement_holds (.DIVU rd rs1 rs2 b) nofun Q h)
   case DIVW rd rs1 rs2 q =>
     rw [linked]
     exact div_style (prog := JoltISA.divwProgramAuto rd rs1 rs2) runs (by advice_shape)
-      (fun b => RiscvInstruction.equivalenceStatement_holds (.DIVW rd rs1 rs2 b) Q h)
+      (fun b => RiscvInstruction.equivalenceStatement_holds (.DIVW rd rs1 rs2 b) nofun Q h)
   case REM rd rs1 rs2 q =>
     rw [linked]
     exact rem_style (prog := JoltISA.remProgramAuto rd rs1 rs2) runs (by advice_shape)
-      (fun b => RiscvInstruction.equivalenceStatement_holds (.REM rd rs1 rs2 b) Q h)
+      (fun b => RiscvInstruction.equivalenceStatement_holds (.REM rd rs1 rs2 b) nofun Q h)
       (fun b _ run => remProgram_preserves_projected_vregs rs2 rs1 rd b run)
       (JoltISA.execute_REM_reduces rs2 rs1 rd Q _ _ h.rs1_read h.rs2_read) linked
   case REMU rd rs1 rs2 q =>
     rw [linked]
     exact rem_style (prog := JoltISA.remuProgramAuto rd rs1 rs2) runs (by advice_shape)
-      (fun b => RiscvInstruction.equivalenceStatement_holds (.REMU rd rs1 rs2 b) Q h)
+      (fun b => RiscvInstruction.equivalenceStatement_holds (.REMU rd rs1 rs2 b) nofun Q h)
       (fun b _ run => remuProgram_preserves_projected_vregs rs2 rs1 rd b run)
       (JoltISA.execute_REMU_reduces rs2 rs1 rd Q _ _ h.rs1_read h.rs2_read) linked
   case DIVUW rd rs1 rs2 q =>
     rw [linked]
     exact rem_style (prog := JoltISA.divuwProgramAuto rd rs1 rs2) runs (by advice_shape)
-      (fun b => RiscvInstruction.equivalenceStatement_holds (.DIVUW rd rs1 rs2 b) Q h)
+      (fun b => RiscvInstruction.equivalenceStatement_holds (.DIVUW rd rs1 rs2 b) nofun Q h)
       (fun b _ run => divuwProgram_preserves_projected_vregs rs2 rs1 rd b run)
       (JoltISA.execute_DIVUW_reduces rs2 rs1 rd Q _ _ h.rs1_read h.rs2_read) linked
   case REMW rd rs1 rs2 q =>
     rw [linked]
     exact rem_style (prog := JoltISA.remwProgramAuto rd rs1 rs2) runs (by advice_shape)
-      (fun b => RiscvInstruction.equivalenceStatement_holds (.REMW rd rs1 rs2 b) Q h)
+      (fun b => RiscvInstruction.equivalenceStatement_holds (.REMW rd rs1 rs2 b) nofun Q h)
       (fun b _ run => remwProgram_preserves_projected_vregs rs2 rs1 rd b run)
       (JoltISA.execute_REMW_signed_reduces rs2 rs1 rd Q _ _ h.rs1_read h.rs2_read) linked
   case REMUW rd rs1 rs2 q =>
     rw [linked]
     exact rem_style (prog := JoltISA.remuwProgramAuto rd rs1 rs2) runs (by advice_shape)
-      (fun b => RiscvInstruction.equivalenceStatement_holds (.REMUW rd rs1 rs2 b) Q h)
+      (fun b => RiscvInstruction.equivalenceStatement_holds (.REMUW rd rs1 rs2 b) nofun Q h)
       (fun b _ run => remuwProgram_preserves_projected_vregs rs2 rs1 rd b run)
       (JoltISA.execute_REMUW_reduces rs2 rs1 rd Q _ _ h.rs1_read h.rs2_read) linked
   all_goals try rw [execute_AMO_eq]
   all_goals
     have stmt : System.systemProjectResult _ = _ :=
-      (RiscvInstruction.equivalenceStatement_holds _ Q h :)
+      (RiscvInstruction.equivalenceStatement_holds _ notEbreak Q h :)
     try rw [← linked] at stmt
     first
       | exact result_of_run stmt (native_run runs (by rfl) (by rfl))
