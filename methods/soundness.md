@@ -26,7 +26,8 @@ Quang Dao re-pinned the constraints to Jolt `ff6fc6568` in PR #73.
 Commit `85652fdb` on `fix/bytecode` brings that work in without `theorems/WholeRun/` and adapts it to this branch's bytecode model.
 The commits from `ff6fc6568` to `504dd78a2` change no modelled code, except the verifier's `entry_instruction`, whose new checks the model's existing entry guards already imply.
 `lake build` passes, and `#print axioms` for `JoltInstance.soundness` and `JoltInstance.completeness` prints exactly `propext`, `Classical.choice` and `Quot.sound`.
-The only `sorry` in the repository is the EBREAK case of `RiscvInstruction.equivalenceStatement_holds`.
+The repository has no `sorry`.
+`RiscvInstruction.equivalenceStatement_holds` excludes EBREAK, which ends a run as its panic halt.
 
 `JoltInstance.soundness` takes no temporary program restriction.
 Its only premise is `JoltField F`.
@@ -49,7 +50,8 @@ A halt records only its kind (`halted`); the public panic claim is compared with
 A store into input or advice memory leaves memory unchanged, as Jolt's tracer's `store_raw` does.
 The prefix proof compares every selected shared word and preserves the initialized code interval and protected input bytes.
 The soundness theorem executes the supplied source array's expansion.
-The whole-run layer, which connects source rows to fetch and decode from image bytes and proves that the code stays intact, is not yet in this branch.
+The whole-run layer, `JoltInstance.sail_soundness` (`theorems/SailSoundness/Statement.lean`), connects source rows to Sail's fetch and decode of the code bytes and proves that the code stays intact.
+It assumes that Sail decodes each program row at the start (`SailDecodesProgram`).
 
 Both RAM-history completeness theorems are proved with unchanged statements.
 The three #1949 obligations are proved: honest memory rows never wrap their effective address (`HonestTrace.access_noWrap`).
@@ -295,7 +297,8 @@ to both fixed-tape and independent-answer execution. The former run-based
 RAM no-wrap predicate and its next-step helper have been deleted.
 On 2026-10-10, Ari approved excluding `SC.W` and `SC.D` from every source row while their advice mismatch was unresolved ([a16z/jolt#2037](https://github.com/a16z/jolt/issues/2037)).
 PR #2039 fixed that mismatch, the SC rows go through the ordinary row steps, and no proof used the restriction, so Ari removed it on 2026-11-03.
-No proof used the premise `CodeUnchanged`, so Ari removed it on 2026-11-03. That a program does not change its own code (a16z/jolt#1952) is OPEN: Jolt's tracer at `504dd78a2` rejects every store that changes a code byte (`assert_write_protected_store`), but the proof that the code stays intact belongs to the whole-run layer, which is not yet in this branch.
+No proof used the premise `CodeUnchanged`, so Ari removed it on 2026-11-03. That a program does not change its own code (a16z/jolt#1952) is proved in the whole-run layer.
+Jolt's tracer at `504dd78a2` rejects every store that changes a code byte (`assert_write_protected_store`), and the run invariant `JoltRunInvariant` (`theorems/SailSoundness/WholeRun.lean`) keeps every code byte of the initial state.
 Stopping is proved in Layer 7. Before the `ff6fc6568` re-pin, the temporary `PanicStoresOne` and `ClaimsNoPanic` restrictions covered the panic cases. At that pin a run ends at an explicit halt, row 21 binds the panic claim to the halt kind, and both restrictions were removed.
 Ari approved `TracerAddressChecks`, a temporary program restriction for both
 LD and SD; the re-pin removed it in commit `3bb089d`. It covered the input/advice-store counterexample reported in
@@ -829,7 +832,7 @@ satisfying LD/SD cycles, by the integer argument in Layer 3 above.
 The bound and its use in the proof are recorded in `model_review.md`.
 
 Both trace specifications execute the expanded bytecode rather than fetching instructions from memory.
-That a program does not change its own code is what relates this to Jolt's tracer. It is OPEN until the whole-run layer is in this branch: Jolt's tracer at `504dd78a2` rejects every store that changes a code byte, and the whole-run proof derives that the code stays intact.
+That a program does not change its own code is what relates this to Jolt's tracer. Jolt's tracer at `504dd78a2` rejects every store that changes a code byte, and the whole-run proof derives from this that the code stays intact (`JoltRunInvariant`, `theorems/SailSoundness/WholeRun.lean`).
 After reviewing Layer 5a, Ari approved this premise replacement and continuing
 with Layer 5b. The later approved device-store restriction is recorded above
 and in Layer 5b below.

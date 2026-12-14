@@ -14,8 +14,9 @@ The soundness theorem takes no temporary program restriction: the three flag-wor
 The selected RAM word's address and protected-value checks follow from the pinned constraints.
 Both requested RAM-history completeness theorems are proved with unchanged statements.
 The three #1949 obligations are proved since 2026-11-25: honest memory rows never wrap their effective address (`HonestTrace.access_noWrap`, `theorems/Completeness/Helpers/AddressWindow.lean`), and `JoltInstance.completeness` has no `sorry`.
-Initialization uses the shared byte map; the whole-run layer is not yet in this branch.
-`JoltConstraints/` has no `sorry`; `JoltBytecode/` has one, the EBREAK case of `equivalenceStatement_holds`.
+Initialization uses the shared byte map.
+The whole-run layer is in this branch as `JoltInstance.sail_soundness` (`theorems/SailSoundness/Statement.lean`).
+Neither `JoltConstraints/` nor `JoltBytecode/` has a `sorry`.
 
 This file lists what the theorems rest on that is not proved: Jolt issues, assumptions, owed proofs and gaps in the model.
 Two earlier milestones keep their revisions: `JoltInstance.soundness` was first proved at Lean HEAD `7096dca`, under temporary restrictions that the re-pin removed ([2026-10-23 status](../../methods/soundness.md#top-level-status-on-2026-10-23)), and again after the Step 4 migration on top of `e299498` ([2026-11-03 state](../../methods/soundness.md#current-state-2026-11-03)).
@@ -81,7 +82,7 @@ Row 21 binds the public panic claim to that kind.
 `Layer7/Stopping` now checks this argument for either claim, without termination or panic memory words.
 The three flag-word restriction fields and their definition modules have been removed.
 The soundness assembly covers both claims.
-The whole-run layer, which relates Jolt's run to Sail's, is not yet in this tree.
+The whole-run layer, `JoltInstance.sail_soundness`, relates Jolt's run to Sail's, and Sail's run stops at a halt whose kind matches the public panic claim.
 
 ## Assumptions
 
@@ -92,7 +93,7 @@ Premises or fields of the final theorems, with their source or reason.
 | The field's characteristic exceeds `2^128 - 2^64` | `JoltField F`, soundness premise `joltField` | Ari, 2026-10-10: the relation must distinguish full 128-bit lookup addresses. On 2026-11-10 the premise was weakened from `2^128` so Akita's `p = 2^128 - 1780711455` (Jolt's production field since a16z/jolt#2403) satisfies it; below characteristic `2^128` constraint (63), Akita's address guard, keeps identity-RAF addresses below `2^128 - 2^64`. BN254 also satisfies it. PCS security is outside this work |
 | The maximum padded RAM region satisfies `lowest + 8 * maxRamSize ≤ 2^64` | No longer an assumption: `JoltInstance.ramRegionFits` (`theorems/Soundness/Layer3/Layout.lean`) proves it for every instance, because the verifier's maximum `MemoryLayout::max_ram_k` at `ff6fc6568` rejects any layout that breaks it. `JoltInstance.SoundnessAssumptions`, which held only this field, was removed on 2026-11-25 | Approved by Ari, 2026-10-10, as a premise |
 | A program is never empty: its memory image loads at least one byte | No longer an assumption: `HonestTrace.prover_config_image_nonempty` derives `Rv64ProgramImage.ImageNonempty`. Jolt's prover at `ff6fc6568` rejects an empty trace (`TraceDoesNotEndInHalt` in `derive_from_dimensions`), and a program with an instruction loads that instruction's bytes (the image field `Rv64ProgramImage.instruction_loaded`) | a16z, by phone, 2026-10-08. At the earlier revision Jolt's prover traced an empty ELF, picked `ram_K = 4`, and only Jolt's verifier rejected that size (`bug-report/verifier-ram-minimum/`). `JoltInstance.CompletenessAssumptions`, which held only this field, was removed on 2026-11-25 |
-| A program does not change its own code ([#1952](https://github.com/a16z/jolt/issues/1952)) | OPEN: Jolt's tracer at `504dd78a2` rejects every store that changes a code byte (`assert_write_protected_store`), but the proof that the code stays intact belongs to the whole-run proof, which is not yet in this tree | a16z, 2026-10-07. The unused premise `codeUnchanged` was removed from soundness on 2026-11-03 with Ari's approval |
+| A program does not change its own code ([#1952](https://github.com/a16z/jolt/issues/1952)) | Proved. Jolt's tracer at `504dd78a2` rejects every store that changes a code byte (`assert_write_protected_store`), and the run invariant `JoltRunInvariant` (`theorems/SailSoundness/WholeRun.lean`) keeps every code byte of the initial state | a16z, 2026-10-07. The unused premise `codeUnchanged` was removed from soundness on 2026-11-03 with Ari's approval |
 | A run uses no RAM 2 GiB or more above `RAM_START` (`bug-report/final-ram-over-2gib/`) | No longer an assumption: a16z/jolt#2509 (in `ff6fc6568`) removed the branch of `final_ram_state` that filed bytes 2 GiB or more above `RAM_START` at the wrong address, and `TraceWitness.finalRamWord` models the fixed code, which puts every byte at its own address | a16z, 2026-10-07 |
 | The maximum padded trace length is at most `2^63` | Completeness premise `setupSized` (`JoltInstance.completeness`, `JoltInstance.completeness_someWitness`, `HonestTrace.allConstraintsOnBytes_prover_sizes`) | Added on 2026-11-25, when `VerifierSizes.dorySetupLogN` became `Option`. Jolt's default Dory setup (`setup_total_vars`, `crates/jolt-prover/src/dory/preprocessing.rs:196-210`) rounds the maximum with `next_power_of_two`, which overflows `usize` above `2^63`; there is then no setup, and `JoltInstance.one_hot_fits_setup` fails. Soundness needs no such premise |
 | No spoil assert fails | `Trace.SpoilAssertsPass`, part of `JoltInstance.InLanguage` | Part of L, not a premise (Ari, 2026-10-15): a spoiled run is meant to have no proof (`jolt-platform/src/spoil.rs`) |
@@ -137,12 +138,23 @@ No `bv_decide` remains in `JoltBytecode` or `JoltConstraints`; all 21 uses were 
 
 ### Bytecode
 
-`JoltBytecode/` has one `sorry`: the EBREAK case of the dispatcher `equivalenceStatement_holds` (`JoltBytecode/RiscvInstruction.lean`).
+`JoltBytecode/` has no `sorry`.
 At Lean HEAD `7096dca` it had seven: ECALL, EBREAK, LR.W, SC.W, LR.D and SC.D in the dispatcher, and MRET's exception-handler postlude.
 MRET, LR/SC and ECALL are now proved; ECALL is stated against Sail's `execute_ECALL` followed by the trap entry of `try_step` (`InstructionEquivalence/Instructions/System/Ecall.lean`).
-EBREAK has no Sail counterpart: Jolt halts where Sail traps, so its case needs a halt statement instead.
+EBREAK has no Sail counterpart, because Jolt halts where Sail traps.
+The dispatcher `equivalenceStatement_holds` (`JoltBytecode/RiscvInstruction.lean`) excludes it, and the whole run stops at EBREAK as its panic halt without executing it.
 
 Do not weaken a main statement to close a gap.
+
+### Whole run
+
+`JoltInstance.sail_soundness` (`theorems/SailSoundness/Statement.lean`) assumes `SailDecodesProgram` (`theorems/SailSoundness/Hypotheses.lean`).
+It says that Sail decodes the bytes of each program row to that row's instruction.
+It stays an assumption.
+We are humans and AI translating Rust to Lean, so this is not a real theoretical guarantee.
+Our Lean type-checks, but the translation from Rust to Lean is not principled.
+So even if the theorems pass, a decoding proof would say that there is a decoder that is correct, not that Jolt's decoder is correct.
+The same applies to the constraints, but we still need to prove as a mathematical fact that the constraints are enough.
 
 ### Existing tactic debt
 
