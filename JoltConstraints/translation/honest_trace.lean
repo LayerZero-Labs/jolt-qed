@@ -193,8 +193,6 @@ def honestTracerAdviceAtStepN (program : Rv64ProgramImage SourceInstruction)
 -- tracer decodes each instruction from memory as it starts. The two agree because
 -- Jolt's tracer rejects every store that changes a byte of the code region
 -- (`assert_write_protected_store` in `JoltBytecode/JoltISA/DeviceMemory.lean`).
--- OPEN: the proof that the code therefore stays intact belongs to the whole-run
--- proof, which is not yet in this tree.
 -- See : jolt/tracer/src/lib.rs:79-140 (trace)
 structure HonestTrace (joltInstance : JoltInstance SourceInstruction)
     (privateInputs : JoltPrivateInputs) extends ValidRun joltInstance privateInputs where

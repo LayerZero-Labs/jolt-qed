@@ -15,16 +15,18 @@ flowchart LR
     classDef inprogress fill:#fef3c7,stroke:#d97706,stroke-width:3px,stroke-dasharray:8 4,color:#92400e
     classDef pending fill:#f3f4f6,stroke:#9ca3af,stroke-width:2px,color:#6b7280
 
-    class A,B inprogress
+    class A,B complete
     class C,D,E pending
 
 ```
 
-As of 2026-11-27, `lake build` passes.
+As of 2026-12-14, `lake build` passes with no `sorry`.
 The recorded Jolt pin is `504dd78a2`.
-`JoltInstance.soundness` and `JoltInstance.completeness` depend only on Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
+`JoltInstance.soundness`, `JoltInstance.completeness` and `JoltInstance.sail_soundness` depend only on Lean's standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
 Soundness takes no premise about the instance; completeness assumes only that the maximum padded trace length is at most `2^63`.
-The whole-run layer, which relates the modelled Jolt run to Sail's, is not yet in this branch.
+`JoltInstance.sail_soundness` relates the modelled Jolt run to Sail's.
+For a program of RISC-V instructions and Jolt's success halt, every accepted witness gives a run of Sail's own step function to a halt, with the claimed outputs and panic flag.
+It assumes that Sail decodes each program row to that row's instruction.
 See [current status](methods/soundness.md) and [proof obligations](JoltConstraints/documentation/model_review.md).
 
 A self contained manuscript describing the efforts of formally verifying bytecode expansion is available [here](./jolt-qed.pdf)
@@ -39,7 +41,8 @@ Loosely, it says given a RISC-V instruction, here is
 3. Here is the proof for the above theorem statement. 
 
 The current `RiscvInstruction` type has 95 constructors, covering native instructions and instructions that expand into sequences.
-One equivalence case remains admitted: EBREAK, where Jolt halts and Sail traps.
+The equivalence covers every instruction except EBREAK, where Jolt halts and Sail traps.
+EBREAK is a run's panic halt, so the whole-run theorem never executes it.
 ECALL is stated against Sail's `execute_ECALL` followed by the trap entry of Sail's step function.
 
 ## Trusted Reference Model and Provenance
