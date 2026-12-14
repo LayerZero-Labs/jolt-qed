@@ -38,9 +38,12 @@ namespace Assumptions.LoadPmpOkWindow
 theorem subaccess
     {base : BitVec 64} {baseWidth offset accessWidth : Nat} {s : SailState}
     (h : Assumptions.LoadPmpOkWindow base baseWidth s)
-    (hfits : offset + accessWidth ≤ baseWidth) :
+    (hpositive : 0 < accessWidth)
+    (hfits : offset + accessWidth ≤ baseWidth)
+    (hdvd : accessWidth ∣ baseWidth := by decide)
+    (haligned : offset % accessWidth = 0 := by decide) :
     Assumptions.LoadPmpOk (base + BitVec.ofNat 64 offset) accessWidth s :=
-  h.ok offset accessWidth hfits
+  h.ok offset accessWidth hpositive hfits hdvd haligned
 
 end Assumptions.LoadPmpOkWindow
 
@@ -49,9 +52,12 @@ namespace Assumptions.StorePmpOkWindow
 theorem subaccess
     {base : BitVec 64} {baseWidth offset accessWidth : Nat} {s : SailState}
     (h : Assumptions.StorePmpOkWindow base baseWidth s)
-    (hfits : offset + accessWidth ≤ baseWidth) :
+    (hpositive : 0 < accessWidth)
+    (hfits : offset + accessWidth ≤ baseWidth)
+    (hdvd : accessWidth ∣ baseWidth := by decide)
+    (haligned : offset % accessWidth = 0 := by decide) :
     Assumptions.StorePmpOk (base + BitVec.ofNat 64 offset) accessWidth s :=
-  h.ok offset accessWidth hfits
+  h.ok offset accessWidth hpositive hfits hdvd haligned
 
 end Assumptions.StorePmpOkWindow
 
@@ -61,9 +67,12 @@ theorem subaccess
     {op : amoop} {base : BitVec 64} {baseWidth offset accessWidth : Nat}
     {s : SailState}
     (h : Assumptions.AtomicPmpOkWindow op base baseWidth s)
-    (hfits : offset + accessWidth ≤ baseWidth) :
+    (hpositive : 0 < accessWidth)
+    (hfits : offset + accessWidth ≤ baseWidth)
+    (hdvd : accessWidth ∣ baseWidth := by decide)
+    (haligned : offset % accessWidth = 0 := by decide) :
     Assumptions.AtomicPmpOk op (base + BitVec.ofNat 64 offset) accessWidth s :=
-  h.ok offset accessWidth hfits
+  h.ok offset accessWidth hpositive hfits hdvd haligned
 
 end Assumptions.AtomicPmpOkWindow
 
@@ -72,9 +81,10 @@ namespace Assumptions.NotReadableMmioWindow
 theorem subaccess
     {base : BitVec 64} {baseWidth offset accessWidth : Nat} {s : SailState}
     (h : Assumptions.NotReadableMmioWindow base baseWidth s)
+    (hpositive : 0 < accessWidth)
     (hfits : offset + accessWidth ≤ baseWidth) :
     Assumptions.NotReadableMmio (base + BitVec.ofNat 64 offset) accessWidth s :=
-  h.ok offset accessWidth hfits
+  h.ok offset accessWidth hpositive hfits
 
 end Assumptions.NotReadableMmioWindow
 
@@ -83,9 +93,10 @@ namespace Assumptions.NotWritableMmioWindow
 theorem subaccess
     {base : BitVec 64} {baseWidth offset accessWidth : Nat} {s : SailState}
     (h : Assumptions.NotWritableMmioWindow base baseWidth s)
+    (hpositive : 0 < accessWidth)
     (hfits : offset + accessWidth ≤ baseWidth) :
     Assumptions.NotWritableMmio (base + BitVec.ofNat 64 offset) accessWidth s :=
-  h.ok offset accessWidth hfits
+  h.ok offset accessWidth hpositive hfits
 
 end Assumptions.NotWritableMmioWindow
 

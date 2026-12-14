@@ -1,4 +1,5 @@
-import JoltConstraints.theorems.Soundness.Layer4.Table
+import JoltConstraints.theorems.Soundness.Layer1.Bytecode
+import JoltConstraints.theorems.Soundness.Layer1.BytecodeReads
 
 open LeanRV64D
 
@@ -26,7 +27,8 @@ variable {F : Type} [Field F] {params : WitnessParams} {witness : WitnessType F 
   {joltInstance : JoltInstance SourceInstruction} {privateInputs : JoltPrivateInputs}
   (charAbove2pow127 : 2 ^ 127 < ringChar F)
   (context : ConstraintContext joltInstance privateInputs params)
-  (equations : ConstraintEquations context.bytecode context.initialRam context.io context.entry witness)
+  {initialValue : Nat → F}
+  (equations : FieldConstraintEquations context.bytecode initialValue context.io context.entry witness)
 
 include charAbove2pow127 context equations
 
@@ -34,7 +36,7 @@ include charAbove2pow127 context equations
 source columns, which are still field values.
 For example, LD selects RdWriteValue, while VirtualShiftDataB selects Rs2Value
 plus the signed immediate.
-See Jolt's verifier at c6703570, `crates/jolt-claims/src/protocols/jolt/relations/instruction/input_virtualization.rs`
+See Jolt's verifier at ff6fc6568, `crates/jolt-claims/src/protocols/jolt/relations/instruction/input_virtualization.rs`
 (`InputVirtualization::unbatched_relation`). -/
 theorem instructionInputs_of_selected_bytecode
     (t : Fin params.traceLength) (slot : Fin (2 ^ params.logBytecodeK))

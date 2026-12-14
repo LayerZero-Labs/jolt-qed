@@ -46,7 +46,7 @@ theorem initial_state_memory_layout
   unfold JoltInstance.public_io at publicIo
   obtain ⟨layout, hasLayout, sameIo⟩ := Option.bind_eq_some_iff.mp publicIo
   have publicLayout : layout = context.io.memory_layout :=
-    congrArg JoltDevice.memory_layout (Option.some.inj sameIo)
+    congrArg JoltPublicIo.memory_layout (Option.some.inj sameIo)
   have same : layout = initialState.jolt_device.memory_layout :=
     Option.some.inj (hasLayout.symm.trans initialLayout)
   exact same.symm.trans publicLayout
@@ -57,7 +57,7 @@ theorem ramVal_initial_state
     {F : Type} [Field F] {params : WitnessParams} {witness : WitnessType F params}
     {joltInstance : JoltInstance SourceInstruction} {privateInputs : JoltPrivateInputs}
     (context : ConstraintContext joltInstance privateInputs params)
-    (history : ramValEqInitialPlusPrefixRamInc context.initialRam witness)
+    (history : ramValEqInitialPlusPrefixRamInc (ramInitialValue context.initialRam) witness)
     {initialState : SailJoltState}
     (built : joltInstance.initial_state privateInputs = some initialState)
     (index : Fin params.ramSize) :
@@ -74,7 +74,7 @@ theorem ramVal_initial_advance_pc
     {F : Type} [Field F] {params : WitnessParams} {witness : WitnessType F params}
     {joltInstance : JoltInstance SourceInstruction} {privateInputs : JoltPrivateInputs}
     (context : ConstraintContext joltInstance privateInputs params)
-    (history : ramValEqInitialPlusPrefixRamInc context.initialRam witness)
+    (history : ramValEqInitialPlusPrefixRamInc (ramInitialValue context.initialRam) witness)
     {initialState : SailJoltState}
     (built : joltInstance.initial_state privateInputs = some initialState)
     (address : BitVec 64) (compressed : Bool) (index : Fin params.ramSize) :
