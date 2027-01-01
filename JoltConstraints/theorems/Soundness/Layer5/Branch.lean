@@ -59,8 +59,8 @@ private theorem branch_shape (instruction : Instr) (lhs rhs : Src) (imm : BitVec
       instruction = .BLT lhs rhs imm ∨ instruction = .BGE lhs rhs imm ∨
       instruction = .BLTU lhs rhs imm ∨ instruction = .BGEU lhs rhs imm) :
     JoltMetadata.immediate instruction = imm.toInt ∧ instruction.destination? = none ∧
-    JoltRegisterEncoding.instructionIsCanonical instruction =
-      (JoltRegisterEncoding.sourceIsCanonical lhs && JoltRegisterEncoding.sourceIsCanonical rhs) ∧
+    JoltISA.RegisterEncoding.instructionIsCanonical instruction =
+      (JoltISA.RegisterEncoding.sourceIsCanonical lhs && JoltISA.RegisterEncoding.sourceIsCanonical rhs) ∧
     ∀ answer, execWithTapeAnswer instruction answer = (do
       let x ← readSrc lhs
       let y ← readSrc rhs

@@ -1,4 +1,5 @@
 import JoltConstraints.translation.sail_language
+import JoltBytecode.RiscvInstruction
 
 open LeanRV64D LeanRV64D.Functions
 
@@ -103,7 +104,7 @@ def RiscvInstruction.SailMatches : RiscvInstruction → instruction → Prop
 
 def JoltInstance.RiscvAndSuccessOnly (x : JoltInstance SourceInstruction) : Prop :=
   ∀ row ∈ x.program.instructions,
-    (∃ i, row.instruction = .riscv i) ∨ row.instruction = .jolt .JoltSuccess
+    (∃ i, row.instruction = .riscv i) ∨ row.instruction = .native .JoltSuccess
 
 def joltSailRegisters : List Register :=
   [Register.PC, Register.nextPC, Register.x1, Register.x2, Register.x3, Register.x4, Register.x5,

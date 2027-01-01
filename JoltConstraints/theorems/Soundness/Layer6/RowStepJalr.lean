@@ -32,10 +32,10 @@ theorem append_nonmemory_row
       answer step.preState = .ok RETIRE_SUCCESS step.postState)
     (zero : witness.RamAddress ⟨run.rows.size, bound⟩ = 0)
     (rs1 : witness.Rs1Value ⟨run.rows.size, bound⟩ =
-      match rs1Operand? run.bytecode[step.rowIndex].instruction with
+      match JoltISA.Instr.rs1Operand? run.bytecode[step.rowIndex].instruction with
       | some src => ((sourceValue src step.preState).toNat : F) | none => 0)
     (rs2 : witness.Rs2Value ⟨run.rows.size, bound⟩ =
-      match rs2Operand? run.bytecode[step.rowIndex].instruction with
+      match JoltISA.Instr.rs2Operand? run.bytecode[step.rowIndex].instruction with
       | some src => ((sourceValue src step.preState).toNat : F) | none => 0)
     (noAccess : TraceWitness.ramAccessAddress
       run.bytecode[step.rowIndex].instruction step.preState = none)
@@ -71,19 +71,19 @@ private theorem jump_traits (instruction : Instr) (destination : Dst) (pre : Sai
     (destinationIs : instruction.destination? = some destination) :
     JoltMetadata.opcodeFlag instruction .Load = false ∧
     JoltMetadata.opcodeFlag instruction .Store = false ∧
-    rs2Operand? instruction = none ∧
+    JoltISA.Instr.rs2Operand? instruction = none ∧
     TraceWitness.ramAccessAddress instruction pre = none ∧
     instruction.adviceValue? = none ∧
     instruction.destination? = some destination ∧
     (∀ dst width, instruction ≠ .VirtualAdviceLoad dst width) := by
   rcases JoltMetadata.jumpCases instruction jump with ⟨dst, imm, same⟩ |
       ⟨dst, base, imm, same⟩ | ⟨kind, dst, src, himm, same⟩
-  · simpa [same, Instr.destination?, JoltMetadata.opcodeFlag, rs2Operand?, TraceWitness.ramAccessAddress,
+  · simpa [same, Instr.destination?, JoltMetadata.opcodeFlag, JoltISA.Instr.rs2Operand?, TraceWitness.ramAccessAddress,
       Instr.adviceValue?] using destinationIs
-  · simpa [same, Instr.destination?, JoltMetadata.opcodeFlag, rs2Operand?, TraceWitness.ramAccessAddress,
+  · simpa [same, Instr.destination?, JoltMetadata.opcodeFlag, JoltISA.Instr.rs2Operand?, TraceWitness.ramAccessAddress,
       Instr.adviceValue?] using destinationIs
   · cases kind <;>
-      simpa [same, haltRow, Instr.destination?, JoltMetadata.opcodeFlag, rs2Operand?,
+      simpa [same, haltRow, Instr.destination?, JoltMetadata.opcodeFlag, JoltISA.Instr.rs2Operand?,
         TraceWitness.ramAccessAddress, Instr.adviceValue?] using destinationIs
 
 /-- Append either kind of terminal jump after its local execution has written
@@ -116,7 +116,7 @@ theorem append_jump_row
           register = TraceWitness.destinationRegisterAddress destination)
         witness ⟨run.rows.size + 1, h⟩ post)
     (rs1 : witness.Rs1Value ⟨run.rows.size, bound⟩ =
-      match rs1Operand? run.bytecode[next].instruction with
+      match JoltISA.Instr.rs1Operand? run.bytecode[next].instruction with
       | some src => ((sourceValue src pre).toNat : F) | none => 0)
     (memory : post.sail.mem = pre.sail.mem) :
     PlainRowExtension witness context run first done bound := by
@@ -174,9 +174,11 @@ theorem append_jalr_row
     (instruction : run.bytecode[next].instruction = .JALR destination base imm) :
     PlainRowExtension witness context run first done bound := by
   obtain ⟨atRow, slot, selected, slotIs, rowIs⟩ := state.selectedRow unfinished bound next indexIs
-  have canonical : JoltRegisterEncoding.destinationIsCanonical destination = true ∧
-      JoltRegisterEncoding.sourceIsCanonical base = true := by
-    simpa only [instruction, JoltRegisterEncoding.instructionIsCanonical, Bool.and_eq_true]
+  have canonical : JoltISA.RegisterEncoding.destinationIsCanonical destination = true ∧
+      JoltISA.RegisterEncoding.sourceIsCanonical base = true := by
+    simpa only [instruction, JoltISA.RegisterEncoding.instructionIsCanonical,
+      JoltISA.Instr.destination?, JoltISA.Instr.rs1Operand?, JoltISA.Instr.rs2Operand?,
+      Option.all_some, Option.all_none, Bool.and_true, Bool.true_and, Bool.and_eq_true]
       using (bytecodeRow_rowOk context rowIs).canonical
   have baseLive := expansion_sources_live inst.program context.bytecode context.expands first
     state.starts done unfinished _ atRow base (by rw [instruction]; simp [ExpansionTempLiveness.readSources])
@@ -195,6 +197,6 @@ theorem append_jalr_row
     base canonical.2 (by rw [instruction]; rfl) baseLive
   exact append_jump_row joltField witness context equations run first done state unfinished bound
     next pre indexIs entry registers destination (by rw [instruction]; rfl) (by rw [instruction]; rfl) post advice
-    executes registerNext (by simpa only [instruction, rs1Operand?] using rs1)
+    executes registerNext (by simpa only [instruction, JoltISA.Instr.rs1Operand?] using rs1)
     (by cases destination <;> rfl)
 end JoltInstance

@@ -242,15 +242,15 @@ structure LoadRowFacts (instruction : Instr) (width : MemoryWidth) (destination 
   immediate : JoltMetadata.immediate instruction = imm.toInt
   rs1Register : bytecodeRs1Register instruction = some (TraceWitness.sourceRegisterAddress base)
   rs2Register : bytecodeRs2Register instruction = none
-  rs1Operand : rs1Operand? instruction = some base
-  rs2Operand : rs2Operand? instruction = none
+  rs1Operand : JoltISA.Instr.rs1Operand? instruction = some base
+  rs2Operand : JoltISA.Instr.rs2Operand? instruction = none
   destinationIs : instruction.destination? = some destination
   table : JoltMetadata.lookupTable instruction = width.table?
   noAdvice : instruction.adviceValue? = none
   readSources : ExpansionTempLiveness.readSources instruction = [base]
-  canonical : JoltRegisterEncoding.instructionIsCanonical instruction =
-    (JoltRegisterEncoding.destinationIsCanonical destination &&
-      JoltRegisterEncoding.sourceIsCanonical base)
+  canonical : JoltISA.RegisterEncoding.instructionIsCanonical instruction =
+    (JoltISA.RegisterEncoding.destinationIsCanonical destination &&
+      JoltISA.RegisterEncoding.sourceIsCanonical base)
 
 /-- The fixed metadata of a store row: the Store flag without Load, its signed
 immediate, its base and value as first and second sources, no destination, the
@@ -264,15 +264,15 @@ structure StoreRowFacts (instruction : Instr) (width : MemoryWidth) (base value 
   immediate : JoltMetadata.immediate instruction = imm.toInt
   rs1Register : bytecodeRs1Register instruction = some (TraceWitness.sourceRegisterAddress base)
   rs2Register : bytecodeRs2Register instruction = some (TraceWitness.sourceRegisterAddress value)
-  rs1Operand : rs1Operand? instruction = some base
-  rs2Operand : rs2Operand? instruction = some value
+  rs1Operand : JoltISA.Instr.rs1Operand? instruction = some base
+  rs2Operand : JoltISA.Instr.rs2Operand? instruction = some value
   noDestination : instruction.destination? = none
   table : JoltMetadata.lookupTable instruction = width.table?
   noAdvice : instruction.adviceValue? = none
   readSources : ExpansionTempLiveness.readSources instruction = [base, value]
-  canonical : JoltRegisterEncoding.instructionIsCanonical instruction =
-    (JoltRegisterEncoding.sourceIsCanonical base &&
-      JoltRegisterEncoding.sourceIsCanonical value)
+  canonical : JoltISA.RegisterEncoding.instructionIsCanonical instruction =
+    (JoltISA.RegisterEncoding.sourceIsCanonical base &&
+      JoltISA.RegisterEncoding.sourceIsCanonical value)
 
 /-- Every load row has the fixed load metadata of its width.
 For example, VirtualLoadW reads only its base and selects AddressOffsetW. -/
@@ -280,7 +280,7 @@ theorem LoadRow.metadata {instruction : Instr} {width : MemoryWidth} {destinatio
     {base : Src} {imm : BitVec 64} (row : LoadRow instruction width destination base imm) :
     LoadRowFacts instruction width destination base imm := by
   obtain ⟨_, _, rfl⟩ := row
-  cases width <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  cases width <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Bool.and_true _⟩
 
 /-- Every store row has the fixed store metadata of its width.
 For example, SD reads its base and value and selects no table. -/

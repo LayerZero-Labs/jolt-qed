@@ -11,14 +11,14 @@ open Sail Sail.ConcurrencyInterfaceV1 Sail.ConcurrencyInterfaceV1.PreSail LeanRV
 
 private theorem readSources_eq_operands (instruction : Instr) :
     ExpansionTempLiveness.readSources instruction =
-      (rs1Operand? instruction).toList ++ (rs2Operand? instruction).toList := by
+      (JoltISA.Instr.rs1Operand? instruction).toList ++ (JoltISA.Instr.rs2Operand? instruction).toList := by
   cases instruction <;> rfl
 
 private theorem operand_value {F : Type} [Field F] {params : WitnessParams}
     {witness : WitnessType F params} {t : Fin params.traceLength}
     {live : Fin 128 → Prop} {pre : SailJoltState}
     (agrees : RegisterAgreementOn live witness t pre) (operand : Option Src)
-    (canonical : ∀ source ∈ operand, JoltRegisterEncoding.sourceIsCanonical source = true)
+    (canonical : ∀ source ∈ operand, JoltISA.RegisterEncoding.sourceIsCanonical source = true)
     (sourcesLive : ∀ source ∈ operand, live (TraceWitness.sourceRegisterAddress source)) :
     (match operand.map TraceWitness.sourceRegisterAddress with
       | none => 0 | some register => witness.RegistersVal register t) =
@@ -41,9 +41,9 @@ theorem row_operand_observations {F : Type} [Field F] {params : WitnessParams}
     (sourcesLive : ∀ source ∈ ExpansionTempLiveness.readSources row.instruction,
       live (TraceWitness.sourceRegisterAddress source)) :
     witness.Rs1Value t =
-      (match rs1Operand? row.instruction with | some s => ((sourceValue s pre).toNat : F) | none => 0) ∧
+      (match JoltISA.Instr.rs1Operand? row.instruction with | some s => ((sourceValue s pre).toNat : F) | none => 0) ∧
     witness.Rs2Value t =
-      (match rs2Operand? row.instruction with | some s => ((sourceValue s pre).toNat : F) | none => 0) := by
+      (match JoltISA.Instr.rs2Operand? row.instruction with | some s => ((sourceValue s pre).toNat : F) | none => 0) := by
   have canonical := (bytecodeRow_rowOk context rowIs).canonical
   rw [readSources_eq_operands] at sourcesLive
   rw [rs1Value_of_selected_bytecode (two_pow_127_lt_char joltField) context equations t slot selected,
@@ -53,12 +53,12 @@ theorem row_operand_observations {F : Type} [Field F] {params : WitnessParams}
   constructor
   · apply operand_value agrees
     · intro source member
-      exact rs1Operand_canonical _ _ canonical member
+      exact JoltConstraints.RegisterEncoding.rs1Operand_canonical _ _ canonical member
     · intro source member
       exact sourcesLive source (List.mem_append_left _ (by simpa using member))
   · apply operand_value agrees
     · intro source member
-      exact rs2Operand_canonical _ _ canonical member
+      exact JoltConstraints.RegisterEncoding.rs2Operand_canonical _ _ canonical member
     · intro source member
       exact sourcesLive source (List.mem_append_right _ (by simpa using member))
 

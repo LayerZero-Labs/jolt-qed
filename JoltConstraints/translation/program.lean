@@ -2,7 +2,7 @@
 The program Jolt is asked to prove, and the public instance the verifier checks it
 against. Each definition is checked against the Rust source.
 -/
-import JoltConstraints.translation.expansions
+import JoltBytecode.JoltISA.Expansion
 import Mathlib.Tactic.DeriveFintype
 import Mathlib.Data.Nat.Log
 
@@ -145,9 +145,6 @@ See : jolt/crates/jolt-program/src/image/elf.rs:26-44 (Rv64ProgramImage)
       jolt/crates/jolt-program/src/image/decode.rs (decode_instruction)
 -/
 
--- The source instruction types and `SourceInstruction.expand` are in
--- `expansion_helpers.lean` and `expansions.lean`.
-
 -- See : jolt/crates/jolt-riscv/src/row.rs:74-82 (JoltInstructionRow)
 structure JoltInstructionRow where
   instruction : JoltISA.Instr
@@ -197,14 +194,14 @@ def MAX_FINAL_ROWS_PER_SOURCE : Nat := 64
 def expand_instruction (row : SourceInstructionRow SourceInstruction) :
     Option (List JoltInstructionRow) :=
   match row.instruction.expand with
-  | none => none
-  | some (.native instruction) =>
+  | .nativeInstr instruction =>
       some [{ instruction := instruction
               address := row.address
               virtual_sequence_remaining := none
               is_first_in_sequence := false
               is_compressed := row.is_compressed }]
-  | some (.sequence instructions) =>
+  | .expandedInstr program =>
+      let instructions := program.instrs
       if instructions.isEmpty || MAX_FINAL_ROWS_PER_SOURCE < instructions.length then none
       else some (stamp_sequence row.address row.is_compressed instructions)
 

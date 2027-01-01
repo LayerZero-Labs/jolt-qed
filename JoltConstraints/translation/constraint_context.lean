@@ -7,17 +7,6 @@ set_option autoImplicit false
 
 namespace JoltConstraints
 
-/-- Data used by the constraint equations, bound to one instance and its private
-inputs, with the verifier's public-input and domain-size checks. This contains
-no execution rows or honesty certificate.
-
-`io` is the verifier's public I/O. Trusted advice is part of the instance; Jolt's
-verifier holds a commitment to it, and we model its contents directly.
-`initialRam` includes this advice and the prover's untrusted advice, so it is
-not claimed to be public. Its encoding comes from `initial_state`; the execution
-tape does not affect this encoding. See `AllConstraintsOnBytes.advice_tape_irrelevant`.
-In `AllConstraints` the private inputs carry no untrusted advice; the committed
-advice words enter through `committedInitialValue` instead. -/
 structure ConstraintContext (joltInstance : JoltInstance SourceInstruction)
     (privateInputs : JoltPrivateInputs) (params : WitnessParams) where
   bytecode : Array JoltInstructionRow

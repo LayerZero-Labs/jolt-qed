@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.Soundness.Layer2.Registers
 import JoltConstraints.theorems.execution_facts
-import JoltConstraints.translation.register_encoding
+import JoltBytecode.JoltISA.RegisterEncoding
 
 open LeanRV64D
 
@@ -34,7 +34,7 @@ theorem registersVal_initial_state
     (built : joltInstance.initial_state privateInputs = some initialState)
     (register : Fin 128) :
     witness.RegistersVal register ⟨0, Nat.two_pow_pos _⟩ =
-      ((JoltISA.sourceValue (JoltRegisterEncoding.source (BitVec.ofFin register))
+      ((JoltISA.sourceValue (JoltISA.RegisterEncoding.source (BitVec.ofFin register))
         initialState).toNat : F) := by
   rw [registersVal_zero history,
     initial_state_sourceValue joltInstance privateInputs initialState built]
@@ -49,7 +49,7 @@ theorem registersVal_initial_advance_pc
     (built : joltInstance.initial_state privateInputs = some initialState)
     (address : BitVec 64) (compressed : Bool) (register : Fin 128) :
     witness.RegistersVal register ⟨0, Nat.two_pow_pos _⟩ =
-      ((JoltISA.sourceValue (JoltRegisterEncoding.source (BitVec.ofFin register))
+      ((JoltISA.sourceValue (JoltISA.RegisterEncoding.source (BitVec.ofFin register))
         (advance_pc address compressed initialState)).toNat : F) := by
   rw [sourceValue_advance_pc]
   exact registersVal_initial_state history built register

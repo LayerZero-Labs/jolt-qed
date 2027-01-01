@@ -40,8 +40,8 @@ For example, a virtual source cannot alias architectural register x1.
 See jolt/crates/jolt-program/src/expand/allocator.rs
 (`RISCV_REGISTER_BASE`, `ExpansionAllocator::allocate`) at ff6fc6568. -/
 theorem StoreRow.canonical :
-    JoltRegisterEncoding.sourceIsCanonical base = true ∧
-    JoltRegisterEncoding.sourceIsCanonical source = true := by
+    JoltISA.RegisterEncoding.sourceIsCanonical base = true ∧
+    JoltISA.RegisterEncoding.sourceIsCanonical source = true := by
   have valid := (bytecodeRow_rowOk context rowIs).canonical
   rw [storeRow.metadata.canonical] at valid
   simpa only [Bool.and_eq_true] using valid

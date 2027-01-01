@@ -5,6 +5,7 @@ Authors: Ari
 -/
 
 import JoltBytecode.JoltISA.VirtualRegisters
+import JoltBytecode.JoltISA.SystemCSR
 
 open LeanRV64D
 
@@ -186,6 +187,11 @@ not extra execution rules: every resulting instruction runs through execInstr.
 AUIPC's encoded upper immediate is shifted once here, just as in Rust's decoder.
 Jolt: jolt/crates/jolt-program/src/image/decode.rs:253-256,513-520 at 5def437f.
 -/
+/-- Guest `LUI`'s 20-bit immediate, normalized to the 64-bit value written by
+the native Jolt instruction. -/
+def luiValue (imm : BitVec 20) : BitVec 64 :=
+  sign_extend (m := 64) (imm +++ (0x000#12 : BitVec 12))
+
 namespace Encoded
 
 abbrev ADDI (dst : Dst) (src : Src) (imm : BitVec 12) : Instr :=
@@ -310,74 +316,118 @@ def Instr.CompactImmediateFits : Instr → Prop
   | _ => True
 
 
+inductive Native where
+  | LUI (rd : regidx) (imm : BitVec 20)
+  | AUIPC (rd : regidx) (imm : BitVec 20)
+  | JAL (rd : regidx) (imm : BitVec 21)
+  | JALR (rd rs1 : regidx) (imm : BitVec 12)
+  | BEQ (rs1 rs2 : regidx) (imm : BitVec 13)
+  | BNE (rs1 rs2 : regidx) (imm : BitVec 13)
+  | BLT (rs1 rs2 : regidx) (imm : BitVec 13)
+  | BGE (rs1 rs2 : regidx) (imm : BitVec 13)
+  | BLTU (rs1 rs2 : regidx) (imm : BitVec 13)
+  | BGEU (rs1 rs2 : regidx) (imm : BitVec 13)
+  | ADDI (rd rs1 : regidx) (imm : BitVec 12)
+  | SLTI (rd rs1 : regidx) (imm : BitVec 12)
+  | SLTIU (rd rs1 : regidx) (imm : BitVec 12)
+  | XORI (rd rs1 : regidx) (imm : BitVec 12)
+  | ORI (rd rs1 : regidx) (imm : BitVec 12)
+  | ANDI (rd rs1 : regidx) (imm : BitVec 12)
+  | ADD (rd rs1 rs2 : regidx)
+  | SUB (rd rs1 rs2 : regidx)
+  | SLT (rd rs1 rs2 : regidx)
+  | SLTU (rd rs1 rs2 : regidx)
+  | XOR (rd rs1 rs2 : regidx)
+  | OR (rd rs1 rs2 : regidx)
+  | AND (rd rs1 rs2 : regidx)
+  | ANDN (rd rs1 rs2 : regidx)
+  | FENCE
+  | LD (rd rs1 : regidx) (imm : BitVec 12)
+  | SD (rs2 rs1 : regidx) (imm : BitVec 12)
+  | ADDIW (rd rs1 : regidx) (imm : BitVec 12)
+  | ADDW (rd rs1 rs2 : regidx)
+  | SUBW (rd rs1 rs2 : regidx)
+  | MUL (rd rs1 rs2 : regidx)
+  | MULHU (rd rs1 rs2 : regidx)
+  | MULW (rd rs1 rs2 : regidx)
+  | JoltSuccess
+  | VirtualRev8W (rd rs1 : regidx)
+  | VirtualAssertEQ (rs1 rs2 : regidx) (imm : BitVec 13)
+  | VirtualHostIO
+  deriving Repr
+
 /-- Source instructions that Rust expands before final Jolt bytecode.
 
 This mirrors the built-in `SourceInstructionKind` cases handled by
 `/Users/ari.biswas/Work-with-A16z/jolt/crates/jolt-program/src/expand/mod.rs`
 in `expand_source_only_instruction`. -/
 inductive Expanded where
-  | MULH (dst : Dst) (lhs rhs : Src)
-  | MULHSU (dst : Dst) (lhs rhs : Src)
-  | LB (dst : Dst) (base : Src) (imm : BitVec 12)
-  | LBU (dst : Dst) (base : Src) (imm : BitVec 12)
-  | LH (dst : Dst) (base : Src) (imm : BitVec 12)
-  | LHU (dst : Dst) (base : Src) (imm : BitVec 12)
-  | LW (dst : Dst) (base : Src) (imm : BitVec 12)
-  | LWU (dst : Dst) (base : Src) (imm : BitVec 12)
-  | AdviceLB (dst : Dst)
-  | AdviceLH (dst : Dst)
-  | AdviceLW (dst : Dst)
-  | AdviceLD (dst : Dst)
-  | AMOADDD (dst : Dst) (addr value : Src)
-  | AMOANDD (dst : Dst) (addr value : Src)
-  | AMOORD (dst : Dst) (addr value : Src)
-  | AMOXORD (dst : Dst) (addr value : Src)
-  | AMOSWAPD (dst : Dst) (addr value : Src)
-  | AMOMAXD (dst : Dst) (addr value : Src)
-  | AMOMAXUD (dst : Dst) (addr value : Src)
-  | AMOMIND (dst : Dst) (addr value : Src)
-  | AMOMINUD (dst : Dst) (addr value : Src)
-  | AMOADDW (dst : Dst) (addr value : Src)
-  | AMOANDW (dst : Dst) (addr value : Src)
-  | AMOORW (dst : Dst) (addr value : Src)
-  | AMOXORW (dst : Dst) (addr value : Src)
-  | AMOSWAPW (dst : Dst) (addr value : Src)
-  | AMOMAXW (dst : Dst) (addr value : Src)
-  | AMOMAXUW (dst : Dst) (addr value : Src)
-  | AMOMINW (dst : Dst) (addr value : Src)
-  | AMOMINUW (dst : Dst) (addr value : Src)
-  | LRD (dst : Dst) (addr : Src)
-  | LRW (dst : Dst) (addr : Src)
-  | DIV (dst : Dst) (lhs rhs : Src)
-  | DIVU (dst : Dst) (lhs rhs : Src)
-  | DIVW (dst : Dst) (lhs rhs : Src)
-  | DIVUW (dst : Dst) (lhs rhs : Src)
-  | REM (dst : Dst) (lhs rhs : Src)
-  | REMU (dst : Dst) (lhs rhs : Src)
-  | REMW (dst : Dst) (lhs rhs : Src)
-  | REMUW (dst : Dst) (lhs rhs : Src)
-  | SB (base value : Src) (imm : BitVec 12)
-  | SCD (dst : Dst) (addr value : Src)
-  | SCW (dst : Dst) (addr value : Src)
-  | SH (base value : Src) (imm : BitVec 12)
-  | SW (base value : Src) (imm : BitVec 12)
-  | CSRRW (dst : Dst) (src : Src) (csr : BitVec 12)
-  | CSRRS (dst : Dst) (src : Src) (csr : BitVec 12)
-  | EBREAK
+  | LB (rd rs1 : regidx) (imm : BitVec 12)
+  | LH (rd rs1 : regidx) (imm : BitVec 12)
+  | LW (rd rs1 : regidx) (imm : BitVec 12)
+  | LBU (rd rs1 : regidx) (imm : BitVec 12)
+  | LHU (rd rs1 : regidx) (imm : BitVec 12)
+  | SB (rs2 rs1 : regidx) (imm : BitVec 12)
+  | SH (rs2 rs1 : regidx) (imm : BitVec 12)
+  | SW (rs2 rs1 : regidx) (imm : BitVec 12)
+  | SLLI (rd rs1 : regidx) (shamt : BitVec 6)
+  | SRLI (rd rs1 : regidx) (shamt : BitVec 6)
+  | SRAI (rd rs1 : regidx) (shamt : BitVec 6)
+  | SLL (rd rs1 rs2 : regidx)
+  | SRL (rd rs1 rs2 : regidx)
+  | SRA (rd rs1 rs2 : regidx)
   | ECALL
+  | EBREAK
+  | LWU (rd rs1 : regidx) (imm : BitVec 12)
+  | SLLIW (rd rs1 : regidx) (shamt : BitVec 5)
+  | SRLIW (rd rs1 : regidx) (shamt : BitVec 5)
+  | SRAIW (rd rs1 : regidx) (shamt : BitVec 5)
+  | SLLW (rd rs1 rs2 : regidx)
+  | SRLW (rd rs1 rs2 : regidx)
+  | SRAW (rd rs1 rs2 : regidx)
+  | MULH (rd rs1 rs2 : regidx)
+  | MULHSU (rd rs1 rs2 : regidx)
+  | DIV (rd rs1 rs2 : regidx) (quotient : BitVec 64)
+  | DIVU (rd rs1 rs2 : regidx) (quotient : BitVec 64)
+  | REM (rd rs1 rs2 : regidx) (quotientMagnitude : BitVec 64)
+  | REMU (rd rs1 rs2 : regidx) (quotient : BitVec 64)
+  | DIVW (rd rs1 rs2 : regidx) (quotient : BitVec 64)
+  | DIVUW (rd rs1 rs2 : regidx) (quotient : BitVec 64)
+  | REMW (rd rs1 rs2 : regidx) (quotientMagnitude : BitVec 64)
+  | REMUW (rd rs1 rs2 : regidx) (quotient : BitVec 64)
+  | LRW (rd rs1 : regidx) (aq rl : Bool)
+  | SCW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOSWAPW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOADDW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOXORW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOANDW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOORW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOMINW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOMAXW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOMINUW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOMAXUW (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | LRD (rd rs1 : regidx) (aq rl : Bool)
+  | SCD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOSWAPD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOADDD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOXORD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOANDD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOORD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOMIND (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOMAXD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOMINUD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | AMOMAXUD (rd rs1 rs2 : regidx) (aq rl : Bool)
+  | CSRRW (rd : regidx) (csr : JoltISA.SystemCSR) (rs1 : regidx)
+  | CSRRS (rd : regidx) (csr : JoltISA.SystemCSR) (rs1 : regidx)
+  | CSRRC (rd : regidx) (csr : JoltISA.SystemCSR) (rs1 : regidx)
+  | CSRRWI (rd : regidx) (csr : JoltISA.SystemCSR) (uimm : BitVec 5)
+  | CSRRSI (rd : regidx) (csr : JoltISA.SystemCSR) (uimm : BitVec 5)
+  | CSRRCI (rd : regidx) (csr : JoltISA.SystemCSR) (uimm : BitVec 5)
   | MRET
-  | SLL (dst : Dst) (value shamt : Src)
-  | SLLI (dst : Dst) (src : Src) (shamt : BitVec 6)
-  | SLLW (dst : Dst) (value shamt : Src)
-  | SLLIW (dst : Dst) (src : Src) (shamt : BitVec 5)
-  | SRL (dst : Dst) (value shamt : Src)
-  | SRLI (dst : Dst) (src : Src) (shamt : BitVec 6)
-  | SRA (dst : Dst) (value shamt : Src)
-  | SRAI (dst : Dst) (src : Src) (shamt : BitVec 6)
-  | SRLIW (dst : Dst) (src : Src) (shamt : BitVec 5)
-  | SRAIW (dst : Dst) (src : Src) (shamt : BitVec 5)
-  | SRLW (dst : Dst) (value shamt : Src)
-  | SRAW (dst : Dst) (value shamt : Src)
+  | AdviceLB (rd : regidx)
+  | AdviceLH (rd : regidx)
+  | AdviceLW (rd : regidx)
+  | AdviceLD (rd : regidx)
   deriving Repr
 
 /-- Structured Jolt bytecode programs.
@@ -399,6 +449,10 @@ def Program.append : Program → Program → Program
   | .done (.Retire_Success ()), second => second
   | .done result, _ => .done result
   | .instr instruction rest, second => .instr instruction (rest.append second)
+
+def Program.instrs : Program → List Instr
+  | .done _ => []
+  | .instr instruction next => instruction :: next.instrs
 
 /-- Rust's trace-dispatch replacement for pure writeback instructions whose
 destination is architectural `x0`: emit a single no-op `ADDI x0, x0, 0` row. -/
@@ -515,3 +569,15 @@ def Instr.rewriteNative (instruction : Instr) : Instr :=
       | _ => instruction
 
 end JoltISA
+
+inductive SourceInstruction where
+  | native (instruction : JoltISA.Native)
+  | expanded (instruction : JoltISA.Expanded)
+  deriving Repr
+
+def SourceInstruction.isCustom : SourceInstruction → Bool
+  | .native .JoltSuccess | .native (.ANDN ..) | .native (.VirtualRev8W ..)
+  | .native (.VirtualAssertEQ ..) | .native .VirtualHostIO
+  | .expanded (.AdviceLB ..) | .expanded (.AdviceLH ..)
+  | .expanded (.AdviceLW ..) | .expanded (.AdviceLD ..) => true
+  | _ => false

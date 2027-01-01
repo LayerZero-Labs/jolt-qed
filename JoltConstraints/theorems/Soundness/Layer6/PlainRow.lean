@@ -522,10 +522,10 @@ theorem representsRows_push_operands
     (selected : bytecodeRa witness slot ⟨trace.rows.size, bound⟩ = 1)
     (slotIs : slot.val = step.rowIndex.val + 1)
     (rs1 : witness.Rs1Value ⟨trace.rows.size, bound⟩ =
-      match rs1Operand? trace.bytecode[step.rowIndex].instruction with
+      match JoltISA.Instr.rs1Operand? trace.bytecode[step.rowIndex].instruction with
       | some src => ((sourceValue src step.preState).toNat : F) | none => 0)
     (rs2 : witness.Rs2Value ⟨trace.rows.size, bound⟩ =
-      match rs2Operand? trace.bytecode[step.rowIndex].instruction with
+      match JoltISA.Instr.rs2Operand? trace.bytecode[step.rowIndex].instruction with
       | some src => ((sourceValue src step.preState).toNat : F) | none => 0)
     (ram : witness.RamAddress ⟨trace.rows.size, bound⟩ =
       match TraceWitness.ramAccessAddress trace.bytecode[step.rowIndex].instruction step.preState with

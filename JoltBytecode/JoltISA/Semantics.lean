@@ -581,32 +581,7 @@ def execInstr : Instr → JoltMonad ExecutionResult
       else
         throw (Error.Assertion "VirtualAssertLTE")
 
-/-
-NOTE: Delete this in the final public facing publish of main, but keep them in the paper branch. 
 
-  `match ← execInstr instr with`
-  does not mean “run execInstr and match on both success and error.”
-  It means:
-
-  ```
-  EStateM.bind (execInstr instr) fun result =>
-    match result with
-    | .Retire_Success () => execProgram rest
-    | result => pure result
-  ```
-  And `EStateM.bind` handles errors by short-circuiting. Operationally:
-
-  ```
-  match execInstr instr s with
-  | .ok result s' =>
-      match result with
-      | .Retire_Success () => execProgram rest s'
-      | result => .ok result s'
-
-  | .error e s' =>
-      .error e s'
-  ```
--/ 
 def execProgram : Program → JoltMonad ExecutionResult
   | .done result => pure result
   | .instr instr rest => do
@@ -623,6 +598,36 @@ inductive JoltExecution where
   | nativeInstr (instr : Instr)
   | expandedInstr (program : Program)
   deriving Repr
+
+/-- A single Jolt Execution Object is either the native instruction which requires
+no expansion, or a program which is a list of instructions to be run in sequence.
+-/ 
+def JoltExecution.instrs : JoltExecution → List Instr
+  | .nativeInstr instruction => [instruction]
+  | .expandedInstr program => program.instrs
+
+/-- A native instruction is still expanded. Most of the time this is 
+the identity map, but if the destination register is `rd`, then it can be a 
+map to a canonical instructions.
+An example re-write looks like:
+.JAL dst imm => .JAL (sideEffectingDst dst) imm
+-/ 
+def JoltExecution.ofNative (instruction : Instr) : JoltExecution :=
+  let rewritten := Instr.rewriteNative instruction
+  JoltExecution.nativeInstr rewritten
+
+-- The same as above but for non native (expanded instructions)
+def JoltExecution.ofProgram (program : Program) : JoltExecution :=
+  JoltExecution.expandedInstr program
+
+/--This let us change the program to canonical program if `rd=x0`
+-/ 
+def JoltExecution.ofPureProgram (rd : regidx) (program : Program) :
+    JoltExecution :=
+  if isX0 rd then
+    .nativeInstr Instr.canonicalNoOp
+  else
+    .expandedInstr program
 
 /-- One tick of Jolt's CPU (`Cpu::tick`, `tracer/src/emulator/cpu.rs:586` at Jolt `504dd78a2`):
 after a halt, every later tick does nothing.

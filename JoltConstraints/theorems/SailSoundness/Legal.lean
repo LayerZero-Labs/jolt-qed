@@ -146,14 +146,15 @@ theorem rowsSafe_avoid {instrs : List JoltISA.Instr} (safe : rowsSafe instrs = t
   omega
 
 theorem plain_rows_safe (i : RiscvInstruction) (plain : ¬ TouchesSystem i)
-    (expanded : ExpandedSource) (expands : (SourceInstruction.riscv i).expand = some expanded) :
+    (expanded : JoltISA.JoltExecution) (expands : (SourceInstruction.riscv i).expand = expanded) :
     rowsSafe expanded.instrs = true := by
   cases i
   all_goals simp only [TouchesSystem, not_true_eq_false, not_false_eq_true] at plain
-  all_goals simp only [SourceInstruction.expand, Option.some.injEq] at expands
+  all_goals simp only [SourceInstruction.expand, SourceInstruction.riscv,
+    JoltISA.Native.toInstr, JoltISA.Expanded.expand] at expands
   all_goals subst expanded
-  all_goals simp only [ExpandedSource.ofNative, ExpandedSource.ofProgram,
-    ExpandedSource.ofPureProgram, JoltISA.Instr.rewriteNative, JoltISA.sideEffectingDst,
+  all_goals simp only [JoltISA.JoltExecution.ofNative, JoltISA.JoltExecution.ofProgram,
+    JoltISA.JoltExecution.ofPureProgram, JoltISA.Instr.rewriteNative, JoltISA.sideEffectingDst,
     JoltISA.sideEffectingRdZeroDst]
   all_goals (try unfold_programs)
   all_goals (repeat' split) <;> rfl
@@ -463,14 +464,15 @@ theorem reservation_preserves (store double : Bool) (rd rs1 rs2 : regidx)
   · rw [keep _ (by decide) (by decide)]; exact hs.mepc_align
 
 theorem system_legal (i : RiscvInstruction) (sys : TouchesSystem i)
-    (expanded : ExpandedSource) (expands : (SourceInstruction.riscv i).expand = some expanded)
+    (expanded : JoltISA.JoltExecution) (expands : (SourceInstruction.riscv i).expand = expanded)
     (s t : SailJoltState) (hs : Legal s) (pc next : BitVec 64) (hpc : pc.getLsbD 0 = false)
     (hPC : s.sail.regs.get? Register.PC = some pc)
     (hn : s.sail.regs.get? Register.nextPC = some next)
     (runs : RowsRun expanded.instrs s t) : Legal t := by
   cases i
   all_goals simp only [TouchesSystem] at sys
-  all_goals simp only [SourceInstruction.expand, Option.some.injEq] at expands
+  all_goals simp only [SourceInstruction.expand, SourceInstruction.riscv,
+    JoltISA.Expanded.expand] at expands
   all_goals subst expanded
   all_goals have hrun := SailBridge.program_run runs (by plain_program)
   case ECALL => exact ecall_preserves s t pc next hs hpc hPC hn hrun
@@ -493,7 +495,7 @@ theorem system_legal (i : RiscvInstruction) (sys : TouchesSystem i)
   case SC_D rd rs1 rs2 _ _ => exact reservation_preserves true true rd rs1 rs2 s t hs hrun
 
 theorem rows_legal (i : RiscvInstruction)
-    (expanded : ExpandedSource) (expands : (SourceInstruction.riscv i).expand = some expanded)
+    (expanded : JoltISA.JoltExecution) (expands : (SourceInstruction.riscv i).expand = expanded)
     (s t : SailJoltState) (hs : Legal s) (pc next : BitVec 64) (hpc : pc.getLsbD 0 = false)
     (hPC : s.sail.regs.get? Register.PC = some pc)
     (hn : s.sail.regs.get? Register.nextPC = some next)

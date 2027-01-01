@@ -29,7 +29,7 @@ For example, a live architectural register or initialized division temporary
 supplies its operand without agreement on any other temporary. -/
 theorem RegisterAgreementOn.rs1Value {live : Fin 128 → Prop} {pre : SailJoltState}
     (agrees : RegisterAgreementOn live witness t pre) (source : Src)
-    (canonical : JoltRegisterEncoding.sourceIsCanonical source = true)
+    (canonical : JoltISA.RegisterEncoding.sourceIsCanonical source = true)
     (operand : bytecodeRs1Register row.instruction =
       some (TraceWitness.sourceRegisterAddress source))
     (sourceLive : live (TraceWitness.sourceRegisterAddress source)) :
@@ -43,7 +43,7 @@ theorem RegisterAgreementOn.rs1Value {live : Fin 128 → Prop} {pre : SailJoltSt
 For example, an LD reads its base register from the witness table. -/
 theorem RegisterAgreement.rs1Value {pre : SailJoltState}
     (agrees : RegisterAgreement witness t pre) (source : Src)
-    (canonical : JoltRegisterEncoding.sourceIsCanonical source = true)
+    (canonical : JoltISA.RegisterEncoding.sourceIsCanonical source = true)
     (operand : bytecodeRs1Register row.instruction =
       some (TraceWitness.sourceRegisterAddress source)) :
     witness.Rs1Value t = ((sourceValue source pre).toNat : F) := by
@@ -55,7 +55,7 @@ For example, a live architectural register or initialized division temporary
 supplies its operand without agreement on any other temporary. -/
 theorem RegisterAgreementOn.rs2Value {live : Fin 128 → Prop} {pre : SailJoltState}
     (agrees : RegisterAgreementOn live witness t pre) (source : Src)
-    (canonical : JoltRegisterEncoding.sourceIsCanonical source = true)
+    (canonical : JoltISA.RegisterEncoding.sourceIsCanonical source = true)
     (operand : bytecodeRs2Register row.instruction =
       some (TraceWitness.sourceRegisterAddress source))
     (sourceLive : live (TraceWitness.sourceRegisterAddress source)) :
@@ -69,7 +69,7 @@ theorem RegisterAgreementOn.rs2Value {live : Fin 128 → Prop} {pre : SailJoltSt
 For example, an SD reads its stored value from the witness table. -/
 theorem RegisterAgreement.rs2Value {pre : SailJoltState}
     (agrees : RegisterAgreement witness t pre) (source : Src)
-    (canonical : JoltRegisterEncoding.sourceIsCanonical source = true)
+    (canonical : JoltISA.RegisterEncoding.sourceIsCanonical source = true)
     (operand : bytecodeRs2Register row.instruction =
       some (TraceWitness.sourceRegisterAddress source)) :
     witness.Rs2Value t = ((sourceValue source pre).toNat : F) := by
@@ -81,8 +81,8 @@ For example, a live architectural register or initialized division temporary
 supplies its operand without agreement on any other temporary. -/
 theorem RegisterAgreementOn.registerInputs {live : Fin 128 → Prop} {pre : SailJoltState}
     (agrees : RegisterAgreementOn live witness t pre) (lhs rhs : Src)
-    (leftCanonical : JoltRegisterEncoding.sourceIsCanonical lhs = true)
-    (rightCanonical : JoltRegisterEncoding.sourceIsCanonical rhs = true)
+    (leftCanonical : JoltISA.RegisterEncoding.sourceIsCanonical lhs = true)
+    (rightCanonical : JoltISA.RegisterEncoding.sourceIsCanonical rhs = true)
     (leftOperand : bytecodeRs1Register row.instruction =
       some (TraceWitness.sourceRegisterAddress lhs))
     (rightOperand : bytecodeRs2Register row.instruction =
@@ -110,8 +110,8 @@ theorem RegisterAgreementOn.registerInputs {live : Fin 128 → Prop} {pre : Sail
 For example, AND reads both operands from the witness table. -/
 theorem RegisterAgreement.registerInputs {pre : SailJoltState}
     (agrees : RegisterAgreement witness t pre) (lhs rhs : Src)
-    (leftCanonical : JoltRegisterEncoding.sourceIsCanonical lhs = true)
-    (rightCanonical : JoltRegisterEncoding.sourceIsCanonical rhs = true)
+    (leftCanonical : JoltISA.RegisterEncoding.sourceIsCanonical lhs = true)
+    (rightCanonical : JoltISA.RegisterEncoding.sourceIsCanonical rhs = true)
     (leftOperand : bytecodeRs1Register row.instruction =
       some (TraceWitness.sourceRegisterAddress lhs))
     (rightOperand : bytecodeRs2Register row.instruction =
@@ -132,7 +132,7 @@ For example, a live architectural register or initialized division temporary
 supplies its operand without agreement on any other temporary. -/
 theorem RegisterAgreementOn.immediateInputs {live : Fin 128 → Prop} {pre : SailJoltState}
     (agrees : RegisterAgreementOn live witness t pre) (source : Src) (imm : BitVec 64)
-    (canonical : JoltRegisterEncoding.sourceIsCanonical source = true)
+    (canonical : JoltISA.RegisterEncoding.sourceIsCanonical source = true)
     (operand : bytecodeRs1Register row.instruction =
       some (TraceWitness.sourceRegisterAddress source))
     (immediateIs : JoltMetadata.immediate row.instruction = (imm.toNat : Int))
@@ -160,7 +160,7 @@ theorem RegisterAgreementOn.immediateInputs {live : Fin 128 → Prop} {pre : Sai
 For example, XORI combines a witness register value and its decoded immediate. -/
 theorem RegisterAgreement.immediateInputs {pre : SailJoltState}
     (agrees : RegisterAgreement witness t pre) (source : Src) (imm : BitVec 64)
-    (canonical : JoltRegisterEncoding.sourceIsCanonical source = true)
+    (canonical : JoltISA.RegisterEncoding.sourceIsCanonical source = true)
     (operand : bytecodeRs1Register row.instruction =
       some (TraceWitness.sourceRegisterAddress source))
     (immediateIs : JoltMetadata.immediate row.instruction = (imm.toNat : Int))

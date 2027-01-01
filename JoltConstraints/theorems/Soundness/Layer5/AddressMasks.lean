@@ -82,11 +82,13 @@ include context rowIs instructionIs in
 /-- The selected mask row has canonical register operands, meaning valid
 architectural or virtual indices; for example, x1 and temporary 41 are canonical. -/
 private theorem addressMask_canonical :
-    JoltRegisterEncoding.destinationIsCanonical destination = true ∧
-    JoltRegisterEncoding.sourceIsCanonical source = true := by
+    JoltISA.RegisterEncoding.destinationIsCanonical destination = true ∧
+    JoltISA.RegisterEncoding.sourceIsCanonical source = true := by
   cases operation <;>
     simpa only [instructionIs, AddressMask.instruction,
-      JoltRegisterEncoding.instructionIsCanonical, Bool.and_eq_true] using
+      JoltISA.RegisterEncoding.instructionIsCanonical,
+      JoltISA.Instr.destination?, JoltISA.Instr.rs1Operand?, JoltISA.Instr.rs2Operand?,
+      Option.all_some, Option.all_none, Bool.and_true, Bool.true_and, Bool.and_eq_true] using
       (bytecodeRow_rowOk context rowIs).canonical
 
 include charAbove2pow128Minus2pow64 context equations selected rowIs instructionIs

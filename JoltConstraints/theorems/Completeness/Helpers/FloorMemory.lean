@@ -1,4 +1,5 @@
 import JoltConstraints.theorems.trace_interface
+import JoltBytecode.InstructionEquivalence.ProofSupport.Memory.Write
 
 open LeanRV64D
 

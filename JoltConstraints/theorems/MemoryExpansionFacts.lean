@@ -130,9 +130,9 @@ def memoryRowsOk : List JoltISA.Instr → Bool
 
 /-- The memory checks on one source instruction's expansion.
 For example, a native `LD` passes, and a native ShiftData row would fail. -/
-def ExpandedMemoryOk : ExpandedSource → Prop
-  | .native instruction => memoryRowsOk [instruction] = true
-  | .sequence instructions => memoryRowsOk instructions = true
+def ExpandedMemoryOk : JoltISA.JoltExecution → Prop
+  | .nativeInstr instruction => memoryRowsOk [instruction] = true
+  | .expandedInstr program => memoryRowsOk program.instrs = true
 
 -- Evaluate the memory checks after a program's branches are exposed.
 -- Try `rfl` first; it handles rows whose offsets are literals.
@@ -162,7 +162,8 @@ macro "system_memory_ok " program:ident : tactic => `(tactic| (
 
 -- Unfold Rust's rd = x0 rewrite on one native instruction and evaluate the checks.
 macro "native_memory_ok" : tactic => `(tactic| (
-  simp only [ExpandedMemoryOk, ExpandedSource.ofNative, JoltISA.Instr.rewriteNative,
+  simp only [SourceInstruction.expand, JoltISA.Native.toInstr,
+    ExpandedMemoryOk, JoltISA.JoltExecution.ofNative, JoltISA.Instr.rewriteNative,
     JoltISA.Instr.destination?, JoltISA.sideEffectingDst, JoltISA.sideEffectingRdZeroDst]
   repeat' split
   finish_memory_ok))
@@ -179,7 +180,7 @@ For example, `SLL x0, x1, x2` emits one ADDI row. -/
 theorem ofPureProgram_memoryOk (rd : regidx) (program : JoltISA.Program)
     (rows : memoryRowsOk program.instrs = true) :
     ExpandedMemoryOk (.ofPureProgram rd program) := by
-  unfold ExpandedSource.ofPureProgram
+  unfold JoltISA.JoltExecution.ofPureProgram
   split
   · rfl
   · exact rows
@@ -437,163 +438,163 @@ and `StoreW x2 v40 4`, and its offset 4 is small.
 Jolt at ff6fc6568: `crates/jolt-program/src/expand/memory/shared.rs`
 (`expand_narrow_store`) and `crates/jolt-program/src/expand/memory/shared.rs`
 (`LaneWindow`). -/
-theorem expand_memoryOk : ∀ (source : SourceInstruction) (expanded : ExpandedSource),
-    source.expand = some expanded → ExpandedMemoryOk expanded
-  | .riscv (.LUI _ _), _, h
-  | .riscv (.AUIPC _ _), _, h
-  | .riscv (.JAL _ _), _, h
-  | .riscv (.JALR _ _ _), _, h
-  | .riscv (.BEQ _ _ _), _, h
-  | .riscv (.BNE _ _ _), _, h
-  | .riscv (.BLT _ _ _), _, h
-  | .riscv (.BGE _ _ _), _, h
-  | .riscv (.BLTU _ _ _), _, h
-  | .riscv (.BGEU _ _ _), _, h
-  | .riscv (.ADDI _ _ _), _, h
-  | .riscv (.SLTI _ _ _), _, h
-  | .riscv (.SLTIU _ _ _), _, h
-  | .riscv (.XORI _ _ _), _, h
-  | .riscv (.ORI _ _ _), _, h
-  | .riscv (.ANDI _ _ _), _, h
-  | .riscv (.ADD _ _ _), _, h
-  | .riscv (.SUB _ _ _), _, h
-  | .riscv (.SLT _ _ _), _, h
-  | .riscv (.SLTU _ _ _), _, h
-  | .riscv (.XOR _ _ _), _, h
-  | .riscv (.OR _ _ _), _, h
-  | .riscv (.AND _ _ _), _, h
-  | .riscv (.ANDN _ _ _), _, h
-  | .riscv .FENCE, _, h
-  | .riscv (.LD _ _ _), _, h
-  | .riscv (.SD _ _ _), _, h
-  | .riscv (.ADDIW _ _ _), _, h
-  | .riscv (.ADDW _ _ _), _, h
-  | .riscv (.SUBW _ _ _), _, h
-  | .riscv (.MUL _ _ _), _, h
-  | .riscv (.MULHU _ _ _), _, h
-  | .riscv (.MULW _ _ _), _, h
-  | .jolt (.VirtualRev8W _ _), _, h
-  | .jolt (.VirtualAssertEQ _ _ _), _, h
-  | .jolt .VirtualHostIO, _, h
-  | .jolt .JoltSuccess, _, h => by cases h; native_memory_ok
-  | .riscv (.LB rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lb_memoryOk ..)
-  | .riscv (.LH rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lh_memoryOk ..)
-  | .riscv (.LW rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lw_memoryOk ..)
-  | .riscv (.LBU rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lbu_memoryOk ..)
-  | .riscv (.LHU rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lhu_memoryOk ..)
-  | .riscv (.SB rs2 rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (sb_memoryOk ..)
-  | .riscv (.SH rs2 rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (sh_memoryOk ..)
-  | .riscv (.SW rs2 rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (sw_memoryOk ..)
-  | .riscv (.SLLI rd rs1 shamt), _, h => by
+theorem expand_memoryOk : ∀ (source : SourceInstruction) (expanded : JoltISA.JoltExecution),
+    source.expand = expanded → ExpandedMemoryOk expanded
+  | .native (.LUI _ _), _, h
+  | .native (.AUIPC _ _), _, h
+  | .native (.JAL _ _), _, h
+  | .native (.JALR _ _ _), _, h
+  | .native (.BEQ _ _ _), _, h
+  | .native (.BNE _ _ _), _, h
+  | .native (.BLT _ _ _), _, h
+  | .native (.BGE _ _ _), _, h
+  | .native (.BLTU _ _ _), _, h
+  | .native (.BGEU _ _ _), _, h
+  | .native (.ADDI _ _ _), _, h
+  | .native (.SLTI _ _ _), _, h
+  | .native (.SLTIU _ _ _), _, h
+  | .native (.XORI _ _ _), _, h
+  | .native (.ORI _ _ _), _, h
+  | .native (.ANDI _ _ _), _, h
+  | .native (.ADD _ _ _), _, h
+  | .native (.SUB _ _ _), _, h
+  | .native (.SLT _ _ _), _, h
+  | .native (.SLTU _ _ _), _, h
+  | .native (.XOR _ _ _), _, h
+  | .native (.OR _ _ _), _, h
+  | .native (.AND _ _ _), _, h
+  | .native (.ANDN _ _ _), _, h
+  | .native .FENCE, _, h
+  | .native (.LD _ _ _), _, h
+  | .native (.SD _ _ _), _, h
+  | .native (.ADDIW _ _ _), _, h
+  | .native (.ADDW _ _ _), _, h
+  | .native (.SUBW _ _ _), _, h
+  | .native (.MUL _ _ _), _, h
+  | .native (.MULHU _ _ _), _, h
+  | .native (.MULW _ _ _), _, h
+  | .native (.VirtualRev8W _ _), _, h
+  | .native (.VirtualAssertEQ _ _ _), _, h
+  | .native .VirtualHostIO, _, h
+  | .native .JoltSuccess, _, h => by cases h; native_memory_ok
+  | .expanded (.LB rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lb_memoryOk ..)
+  | .expanded (.LH rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lh_memoryOk ..)
+  | .expanded (.LW rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lw_memoryOk ..)
+  | .expanded (.LBU rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lbu_memoryOk ..)
+  | .expanded (.LHU rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lhu_memoryOk ..)
+  | .expanded (.SB rs2 rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (sb_memoryOk ..)
+  | .expanded (.SH rs2 rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (sh_memoryOk ..)
+  | .expanded (.SW rs2 rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (sw_memoryOk ..)
+  | .expanded (.SLLI rd rs1 shamt), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (slli_memoryOk ..)
-  | .riscv (.SRLI rd rs1 shamt), _, h => by
+  | .expanded (.SRLI rd rs1 shamt), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (srli_memoryOk ..)
-  | .riscv (.SRAI rd rs1 shamt), _, h => by
+  | .expanded (.SRAI rd rs1 shamt), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (srai_memoryOk ..)
-  | .riscv (.SLL rd rs1 rs2), _, h => by
+  | .expanded (.SLL rd rs1 rs2), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (sll_memoryOk ..)
-  | .riscv (.SRL rd rs1 rs2), _, h => by
+  | .expanded (.SRL rd rs1 rs2), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (srl_memoryOk ..)
-  | .riscv (.SRA rd rs1 rs2), _, h => by
+  | .expanded (.SRA rd rs1 rs2), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (sra_memoryOk ..)
-  | .riscv (.ECALL), _, h => by cases h; exact ofProgram_memoryOk _ ecall_memoryOk
-  | .riscv (.EBREAK), _, h => by cases h; exact ofProgram_memoryOk _ ebreak_memoryOk
-  | .riscv (.LWU rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lwu_memoryOk ..)
-  | .riscv (.SLLIW rd rs1 shamt), _, h => by
+  | .expanded (.ECALL), _, h => by cases h; exact ofProgram_memoryOk _ ecall_memoryOk
+  | .expanded (.EBREAK), _, h => by cases h; exact ofProgram_memoryOk _ ebreak_memoryOk
+  | .expanded (.LWU rd rs1 imm), _, h => by cases h; exact ofProgram_memoryOk _ (lwu_memoryOk ..)
+  | .expanded (.SLLIW rd rs1 shamt), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (slliw_memoryOk ..)
-  | .riscv (.SRLIW rd rs1 shamt), _, h => by
+  | .expanded (.SRLIW rd rs1 shamt), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (srliw_memoryOk ..)
-  | .riscv (.SRAIW rd rs1 shamt), _, h => by
+  | .expanded (.SRAIW rd rs1 shamt), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (sraiw_memoryOk ..)
-  | .riscv (.SLLW rd rs1 rs2), _, h => by
+  | .expanded (.SLLW rd rs1 rs2), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (sllw_memoryOk ..)
-  | .riscv (.SRLW rd rs1 rs2), _, h => by
+  | .expanded (.SRLW rd rs1 rs2), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (srlw_memoryOk ..)
-  | .riscv (.SRAW rd rs1 rs2), _, h => by
+  | .expanded (.SRAW rd rs1 rs2), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (sraw_memoryOk ..)
-  | .riscv (.MULH rd rs1 rs2), _, h => by
+  | .expanded (.MULH rd rs1 rs2), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (mulh_memoryOk ..)
-  | .riscv (.MULHSU rd rs1 rs2), _, h => by
+  | .expanded (.MULHSU rd rs1 rs2), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (mulhsu_memoryOk ..)
-  | .riscv (.DIV rd rs1 rs2 q), _, h => by
+  | .expanded (.DIV rd rs1 rs2 q), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (div_memoryOk ..)
-  | .riscv (.DIVU rd rs1 rs2 q), _, h => by
+  | .expanded (.DIVU rd rs1 rs2 q), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (divu_memoryOk ..)
-  | .riscv (.REM rd rs1 rs2 q), _, h => by
+  | .expanded (.REM rd rs1 rs2 q), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (rem_memoryOk ..)
-  | .riscv (.REMU rd rs1 rs2 q), _, h => by
+  | .expanded (.REMU rd rs1 rs2 q), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (remu_memoryOk ..)
-  | .riscv (.DIVW rd rs1 rs2 q), _, h => by
+  | .expanded (.DIVW rd rs1 rs2 q), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (divw_memoryOk ..)
-  | .riscv (.DIVUW rd rs1 rs2 q), _, h => by
+  | .expanded (.DIVUW rd rs1 rs2 q), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (divuw_memoryOk ..)
-  | .riscv (.REMW rd rs1 rs2 q), _, h => by
+  | .expanded (.REMW rd rs1 rs2 q), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (remw_memoryOk ..)
-  | .riscv (.REMUW rd rs1 rs2 q), _, h => by
+  | .expanded (.REMUW rd rs1 rs2 q), _, h => by
       cases h; exact ofPureProgram_memoryOk _ _ (remuw_memoryOk ..)
-  | .riscv (.LR_W rd rs1 _ _), _, h => by cases h; exact ofProgram_memoryOk _ (lrw_memoryOk ..)
-  | .riscv (.SC_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.LRW rd rs1 _ _), _, h => by cases h; exact ofProgram_memoryOk _ (lrw_memoryOk ..)
+  | .expanded (.SCW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (scw_memoryOk ..)
-  | .riscv (.AMOSWAP_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOSWAPW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoswapw_memoryOk ..)
-  | .riscv (.AMOADD_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOADDW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoaddw_memoryOk ..)
-  | .riscv (.AMOXOR_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOXORW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoxorw_memoryOk ..)
-  | .riscv (.AMOAND_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOANDW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoandw_memoryOk ..)
-  | .riscv (.AMOOR_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOORW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoorw_memoryOk ..)
-  | .riscv (.AMOMIN_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOMINW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amominw_memoryOk ..)
-  | .riscv (.AMOMAX_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOMAXW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amomaxw_memoryOk ..)
-  | .riscv (.AMOMINU_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOMINUW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amominuw_memoryOk ..)
-  | .riscv (.AMOMAXU_W rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOMAXUW rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amomaxuw_memoryOk ..)
-  | .riscv (.LR_D rd rs1 _ _), _, h => by cases h; exact ofProgram_memoryOk _ (lrd_memoryOk ..)
-  | .riscv (.SC_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.LRD rd rs1 _ _), _, h => by cases h; exact ofProgram_memoryOk _ (lrd_memoryOk ..)
+  | .expanded (.SCD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (scd_memoryOk ..)
-  | .riscv (.AMOSWAP_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOSWAPD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoswapd_memoryOk ..)
-  | .riscv (.AMOADD_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOADDD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoaddd_memoryOk ..)
-  | .riscv (.AMOXOR_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOXORD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoxord_memoryOk ..)
-  | .riscv (.AMOAND_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOANDD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoandd_memoryOk ..)
-  | .riscv (.AMOOR_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOORD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amoord_memoryOk ..)
-  | .riscv (.AMOMIN_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOMIND rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amomind_memoryOk ..)
-  | .riscv (.AMOMAX_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOMAXD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amomaxd_memoryOk ..)
-  | .riscv (.AMOMINU_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOMINUD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amominud_memoryOk ..)
-  | .riscv (.AMOMAXU_D rd rs1 rs2 _ _), _, h => by
+  | .expanded (.AMOMAXUD rd rs1 rs2 _ _), _, h => by
       cases h; exact ofProgram_memoryOk _ (amomaxud_memoryOk ..)
-  | .riscv (.CSRRW rd csr rs1), _, h => by
+  | .expanded (.CSRRW rd csr rs1), _, h => by
       cases h; exact ofProgram_memoryOk _ (by rw [JoltISA.csrrwProgramAuto_eq]; exact csrrw_memoryOk ..)
-  | .riscv (.CSRRS rd csr rs1), _, h => by
+  | .expanded (.CSRRS rd csr rs1), _, h => by
       cases h
       exact ofProgram_memoryOk _
         (by rw [JoltISA.csrrsProgramAuto_eq]; exact csrBitUpdate_memoryOk false ..)
-  | .riscv (.CSRRC rd csr rs1), _, h => by
+  | .expanded (.CSRRC rd csr rs1), _, h => by
       cases h
       exact ofProgram_memoryOk _
         (by rw [JoltISA.csrrcProgramAuto_eq]; exact csrBitUpdate_memoryOk true ..)
-  | .riscv (.CSRRWI rd csr uimm), _, h => by
+  | .expanded (.CSRRWI rd csr uimm), _, h => by
       cases h; exact ofProgram_memoryOk _ (csrrwi_memoryOk ..)
-  | .riscv (.CSRRSI rd csr uimm), _, h => by
+  | .expanded (.CSRRSI rd csr uimm), _, h => by
       cases h; exact ofProgram_memoryOk _ (csrImmediateBitUpdate_memoryOk false ..)
-  | .riscv (.CSRRCI rd csr uimm), _, h => by
+  | .expanded (.CSRRCI rd csr uimm), _, h => by
       cases h; exact ofProgram_memoryOk _ (csrImmediateBitUpdate_memoryOk true ..)
-  | .riscv (.MRET), _, h => by cases h; exact ofProgram_memoryOk _ mret_memoryOk
-  | .jolt (.AdviceLB rd), _, h => by cases h; exact ofProgram_memoryOk _ (advicelb_memoryOk ..)
-  | .jolt (.AdviceLH rd), _, h => by cases h; exact ofProgram_memoryOk _ (advicelh_memoryOk ..)
-  | .jolt (.AdviceLW rd), _, h => by cases h; exact ofProgram_memoryOk _ (advicelw_memoryOk ..)
-  | .jolt (.AdviceLD rd), _, h => by cases h; exact ofProgram_memoryOk _ (adviceld_memoryOk ..)
+  | .expanded (.MRET), _, h => by cases h; exact ofProgram_memoryOk _ mret_memoryOk
+  | .expanded (.AdviceLB rd), _, h => by cases h; exact ofProgram_memoryOk _ (advicelb_memoryOk ..)
+  | .expanded (.AdviceLH rd), _, h => by cases h; exact ofProgram_memoryOk _ (advicelh_memoryOk ..)
+  | .expanded (.AdviceLW rd), _, h => by cases h; exact ofProgram_memoryOk _ (advicelw_memoryOk ..)
+  | .expanded (.AdviceLD rd), _, h => by cases h; exact ofProgram_memoryOk _ (adviceld_memoryOk ..)
 
 /-- Each materialized expansion passes the memory checks on its instructions.
 For example, the six rows of `SW x3, 4(x2)` pass. -/
@@ -602,15 +603,13 @@ theorem expand_instruction_memoryRowsOk (source : SourceInstructionRow SourceIns
     memoryRowsOk (rows.map (·.instruction)) = true := by
   have checks := ExpansionFacts.expand_instruction_checks source rows expanded
   cases shape : source.instruction.expand with
-  | none => simp only [shape] at checks
-  | some result =>
-    have ok := expand_memoryOk source.instruction result shape
-    cases result with
-    | native instruction =>
+  | nativeInstr instruction =>
+      have ok := expand_memoryOk source.instruction _ shape
       simp only [shape] at checks
       rw [checks.1]
       exact ok
-    | sequence instructions =>
+  | expandedInstr program =>
+      have ok := expand_memoryOk source.instruction _ shape
       simp only [shape] at checks
       rw [checks.1]
       exact ok

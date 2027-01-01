@@ -16,11 +16,6 @@ noncomputable section
 
 namespace JoltISA
 
-/-- Guest `LUI`'s 20-bit immediate, normalized to the 64-bit value written by
-the native Jolt instruction. -/
-def luiValue (imm : BitVec 20) : BitVec 64 :=
-  sign_extend (m := 64) (imm +++ (0x000#12 : BitVec 12))
-
 /-- Execute guest RV64 LUI after Rust's destination-zero dispatch. -/
 def execLUI (imm : BitVec 20) (rd : regidx) : JoltMonad ExecutionResult :=
   execInstr (pureWritebackNativeInstr rd (.LUI (.xreg rd) (luiValue imm)))

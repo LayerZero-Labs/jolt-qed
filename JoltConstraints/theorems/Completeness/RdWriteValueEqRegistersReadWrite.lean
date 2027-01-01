@@ -34,7 +34,7 @@ theorem honestWitness_rdWriteValueEqRegistersReadWrite
   by_cases hb : t.val < trace.rows.size
   · let row := trace.rows[t.val]'hb
     let instr := trace.bytecode[row.rowIndex].instruction
-    have hcanon : JoltRegisterEncoding.instructionIsCanonical instr = true :=
+    have hcanon : JoltISA.RegisterEncoding.instructionIsCanonical instr = true :=
       trace.registerOperandsCanonical row.rowIndex
     have hwa := register42_RdWa_real (F := F) params trace t hb
     change ∀ register, TraceWitness.RdWa (F := F) params trace register t =
@@ -63,7 +63,7 @@ theorem honestWitness_rdWriteValueEqRegistersReadWrite
         have hpre := register42_registersVal_preState (F := F) params trace traceFits
           initialRegistersZero (TraceWitness.destinationRegisterAddress dst) t.val hb
         rw [register42_srcOfDestinationAddress dst
-          (register42_instruction_destination_canonical instr dst hcanon hd)] at hpre
+          (JoltConstraints.RegisterEncoding.instruction_destination_canonical instr dst hcanon hd)] at hpre
         change TraceWitness.RegistersVal (F := F) params trace
           (TraceWitness.destinationRegisterAddress dst) t = _ at hpre
         rw [hpre, hinc, register42_rdValue_eq_destination,

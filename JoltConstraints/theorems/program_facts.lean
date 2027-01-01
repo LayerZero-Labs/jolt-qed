@@ -16,13 +16,12 @@ theorem expand_instruction_address (source : SourceInstructionRow SourceInstruct
   intro row member
   unfold expand_instruction at expanded
   split at expanded
-  · -- no expansion: nothing to check
-    cases expanded
   · -- a native instruction: its single row has the instruction's address
     cases expanded
     simp only [List.mem_singleton] at member
     rw [member]
-  · split at expanded
+  · dsimp only at expanded
+    split at expanded
     · cases expanded
     · -- a sequence: stamping gives every row the instruction's address
       cases expanded
@@ -36,12 +35,11 @@ theorem expand_instruction_nonempty (source : SourceInstructionRow SourceInstruc
     rows ≠ [] := by
   unfold expand_instruction at expanded
   split at expanded
-  · -- no expansion
-    cases expanded
   · -- a native instruction: one row
     cases expanded
     exact List.cons_ne_nil _ _
-  · split at expanded
+  · dsimp only at expanded
+    split at expanded
     · cases expanded
     · -- a sequence: Rust rejects an empty one, and stamping keeps every instruction
       rename_i instructions _ sizeOk
@@ -58,24 +56,23 @@ theorem expand_instruction_countdown (source : SourceInstructionRow SourceInstru
     (rows[k].virtual_sequence_remaining.getD 0).toNat = rows.length - 1 - k := by
   unfold expand_instruction at expanded
   split at expanded
-  · -- no expansion
-    cases expanded
   · -- a native instruction: its single row has `none`, which counts as 0
     cases expanded
     simp only [List.length_singleton] at inRange
     have first : k = 0 := by omega
     subst first
     rfl
-  · split at expanded
+  · dsimp only at expanded
+    split at expanded
     · cases expanded
     · -- a sequence: stamping gives row k the count n - k - 1, and n is at most 64
-      rename_i instructions _ sizeOk
+      rename_i program _ sizeOk
       cases expanded
       simp only [Bool.or_eq_true, List.isEmpty_iff, decide_eq_true_eq, not_or, not_lt]
         at sizeOk
       simp only [stamp_sequence, List.getElem_map, List.getElem_zipIdx, List.length_map,
         List.length_zipIdx, Option.getD_some, BitVec.toNat_ofNat, Nat.zero_add]
-      have small : instructions.length - k - 1 < 2 ^ 16 := by
+      have small : program.instrs.length - k - 1 < 2 ^ 16 := by
         have bound : MAX_FINAL_ROWS_PER_SOURCE = 64 := rfl
         omega
       rw [Nat.mod_eq_of_lt small]
@@ -88,15 +85,14 @@ theorem expand_instruction_starts_source (source : SourceInstructionRow SourceIn
     rows[k].starts_source = (k == 0) := by
   unfold expand_instruction at expanded
   split at expanded
-  · -- no expansion
-    cases expanded
   · -- a native instruction: its single row has `none`, so it starts the instruction
     cases expanded
     simp only [List.length_singleton] at inRange
     have first : k = 0 := by omega
     subst first
     rfl
-  · split at expanded
+  · dsimp only at expanded
+    split at expanded
     · cases expanded
     · -- a sequence: every row has a count, and only row 0 is marked first
       cases expanded
@@ -111,15 +107,14 @@ theorem expand_instruction_ordinary (source : SourceInstructionRow SourceInstruc
     rows[k].is_first_in_sequence = false := by
   unfold expand_instruction at expanded
   split at expanded
-  · -- no expansion
-    cases expanded
   · -- a native instruction: its single row is not first in a sequence
     cases expanded
     simp only [List.length_singleton] at inRange
     have first : k = 0 := by omega
     subst first
     rfl
-  · split at expanded
+  · dsimp only at expanded
+    split at expanded
     · cases expanded
     · -- a sequence: every stamped row has a count, so this case cannot happen
       cases expanded
@@ -133,15 +128,14 @@ theorem expand_instruction_compressed (source : SourceInstructionRow SourceInstr
     rows[k].is_compressed = (k == rows.length - 1 && source.is_compressed) := by
   unfold expand_instruction at expanded
   split at expanded
-  · -- no expansion
-    cases expanded
   · -- a native instruction: its single row is also its last row
     cases expanded
     simp only [List.length_singleton] at inRange
     have first : k = 0 := by omega
     subst first
     rfl
-  · split at expanded
+  · dsimp only at expanded
+    split at expanded
     · cases expanded
     · -- a sequence: stamping sets the flag only on the last row
       cases expanded

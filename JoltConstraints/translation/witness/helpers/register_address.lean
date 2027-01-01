@@ -1,4 +1,4 @@
-import JoltBytecode.JoltISA.Instruction
+import JoltBytecode.JoltISA.RegisterEncoding
 
 open LeanRV64D
 
@@ -16,5 +16,8 @@ def sourceRegisterAddress : JoltISA.Src → Fin 128
 def destinationRegisterAddress : JoltISA.Dst → Fin 128
   | .vreg r => r.toFin
   | .xreg (.Regidx r) => (r.setWidth 7).toFin
+
+def sourceOfRegisterAddress (address : Fin 128) : JoltISA.Src :=
+  JoltISA.RegisterEncoding.source (BitVec.ofFin address)
 
 end TraceWitness

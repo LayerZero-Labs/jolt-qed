@@ -243,7 +243,7 @@ structure ExpansionRowsValid (bytecode : Array JoltInstructionRow) : Prop where
   rowValid : ∀ i : Fin bytecode.size, bytecode[i].Valid
   noEarlyNextPCChange : NoEarlyNextPCChange bytecode
   registerOperandsCanonical : ∀ i : Fin bytecode.size,
-    JoltRegisterEncoding.instructionIsCanonical bytecode[i].instruction = true
+    JoltISA.RegisterEncoding.instructionIsCanonical bytecode[i].instruction = true
 
 namespace ExpansionRows
 
@@ -253,7 +253,7 @@ open ExpansionFacts
 -- of its source instruction follow.
 structure RowOk (row : JoltInstructionRow) : Prop where
   x0 : x0Ok row.instruction = true
-  canonical : JoltRegisterEncoding.instructionIsCanonical row.instruction = true
+  canonical : JoltISA.RegisterEncoding.instructionIsCanonical row.instruction = true
   branchOffset : BranchOffsetOk row.instruction
   ordinaryIfContinues : row.continues = true → ordinary row.instruction = true
   immShift : immShiftOk row.instruction = true
@@ -451,7 +451,7 @@ theorem shiftsOk_rows (instructions : List JoltISA.Instr) (ok : shiftsOk instruc
 theorem sequenceRow_rowOk (instruction : JoltISA.Instr)
     (ok : sequenceRowOk instruction = true) :
     x0Ok instruction = true ∧
-      JoltRegisterEncoding.instructionIsCanonical instruction = true ∧
+      JoltISA.RegisterEncoding.instructionIsCanonical instruction = true ∧
       BranchOffsetOk instruction := by
   simp only [sequenceRowOk, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at ok
   exact ⟨ok.1.1.1, ok.1.2, branchOffsetOk_of_not_branch _ ok.1.1.2⟩
@@ -480,7 +480,6 @@ theorem expand_instruction_rowOk (source : SourceInstructionRow SourceInstructio
     ∀ row ∈ rows, RowOk row := by
   unfold expand_instruction at expanded
   split at expanded
-  · cases expanded
   · rename_i instruction isNative
     cases expanded
     have ok := expand_ok _ _ isNative
@@ -493,11 +492,12 @@ theorem expand_instruction_rowOk (source : SourceInstructionRow SourceInstructio
       nativeRowOk_immShiftOk instruction nativeOk⟩
     intro continues
     simp [JoltInstructionRow.continues] at continues
-  · split at expanded
+  · dsimp only at expanded
+    split at expanded
     · cases expanded
-    · rename_i instructions isSequence _
+    · rename_i program isSequence _
       cases expanded
-      exact stamp_sequence_rowOk _ _ instructions (expand_ok _ _ isSequence)
+      exact stamp_sequence_rowOk _ _ program.instrs (expand_ok _ _ isSequence)
 
 theorem expand_program_rowOk (image : Rv64ProgramImage SourceInstruction)
     (bytecode : Array JoltInstructionRow) (expanded : expand_program image = some bytecode) :
@@ -569,7 +569,7 @@ theorem HonestTrace.noEarlyNextPCChange {joltInstance : JoltInstance SourceInstr
 theorem HonestTrace.registerOperandsCanonical {joltInstance : JoltInstance SourceInstruction}
     {privateInputs : JoltPrivateInputs} (trace : HonestTrace joltInstance privateInputs)
     (i : Fin trace.bytecode.size) :
-    JoltRegisterEncoding.instructionIsCanonical trace.bytecode[i].instruction = true :=
+    JoltISA.RegisterEncoding.instructionIsCanonical trace.bytecode[i].instruction = true :=
   (expand_program_rows_valid _ _ trace.expands).registerOperandsCanonical i
 
 -- Every immediate shift in an honest trace's bytecode has a right-shift bitmask, and

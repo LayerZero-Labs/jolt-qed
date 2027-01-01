@@ -81,7 +81,7 @@ theorem registerWriteOn_step {live : Fin 128 → Prop} (charAbove2pow128Minus2po
       RegisterAgreementOn
         (fun register => live register ∨ register = TraceWitness.destinationRegisterAddress destination)
         witness ⟨t.val + 1, next⟩ (afterWriteDst destination value pre) := by
-  have canonical := instruction_destination_canonical _ _
+  have canonical := JoltConstraints.RegisterEncoding.instruction_destination_canonical _ _
     (bytecodeRow_rowOk context rowIs).canonical destinationIs
   have written := writeDst_afterWriteDst destination canonical value pre
   refine ⟨encoded, ?_, ?_⟩

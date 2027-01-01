@@ -22,7 +22,7 @@ noncomputable def afterWriteDst (destination : Dst) (value : BitVec 64)
       { state with vregs := fun r => if r = register then value else state.vregs r }
 
 private theorem canonical_vreg_writable (register : JoltISA.VReg)
-    (canonical : JoltRegisterEncoding.destinationIsCanonical (.vreg register) = true) :
+    (canonical : JoltISA.RegisterEncoding.destinationIsCanonical (.vreg register) = true) :
     WritableVReg register := by
   intro below32
   have same : TraceWitness.destinationRegisterAddress (.vreg register) =
@@ -31,13 +31,13 @@ private theorem canonical_vreg_writable (register : JoltISA.VReg)
     change register.toNat = ((register.setWidth 5).setWidth 7).toNat
     simp only [BitVec.toNat_setWidth]
     rw [Nat.mod_eq_of_lt below32, Nat.mod_eq_of_lt register.isLt]
-  have impossible := destinationRegisterAddress_injective canonical rfl same
+  have impossible := JoltConstraints.RegisterEncoding.destinationRegisterAddress_injective canonical rfl same
   cases impossible
 
 /-- Every canonical destination write succeeds with the concrete post-state.
 Canonicality is supplied by the selected bytecode row, not an execution premise. -/
 theorem writeDst_afterWriteDst (destination : Dst)
-    (canonical : JoltRegisterEncoding.destinationIsCanonical destination = true)
+    (canonical : JoltISA.RegisterEncoding.destinationIsCanonical destination = true)
     (value : BitVec 64) (state : SailJoltState) :
     writeDst destination value state = .ok () (afterWriteDst destination value state) := by
   cases destination with

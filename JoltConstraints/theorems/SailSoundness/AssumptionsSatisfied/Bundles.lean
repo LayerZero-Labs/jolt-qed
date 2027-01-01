@@ -409,7 +409,7 @@ theorem lr_facts (ctx : Ctx Q) (double : Bool) (rd rs1 : regidx) {Q' : SailJoltS
     exact ⟨⟨raw.1⟩, SailStores.ramLoad_of_address ⟨raw.2.1⟩ inRam⟩
 
 theorem jal_target (ctx : Ctx Q) (rd : regidx) (imm : BitVec 21) {Q' : SailJoltState}
-    (runs : RowsRun (ExpandedSource.ofNative (Encoded.JAL (.xreg rd) imm)).instrs Q Q')
+    (runs : RowsRun (JoltISA.JoltExecution.ofNative (Encoded.JAL (.xreg rd) imm)).instrs Q Q')
     (pc : BitVec 64) (hpc : Q.sail.regs.get? Register.PC = some pc) :
     Q'.sail.regs.get? Register.nextPC = some (pc + sign_extend (m := 64) imm) := by
   have run := SailBridge.native_run (Y := jalNativeInstr rd imm) runs rfl rfl
@@ -529,12 +529,13 @@ theorem wordSelect_facts (ctx : Ctx Q) (signed reverse : Bool) (rs2 rs1 rd : reg
     ctx.regions runs
   exact ⟨amoWordBundle ctx _ (by cases signed <;> cases reverse <;> simp) rs2 rs1 rd g.1 g.2⟩
 
-theorem bundle (i : RiscvInstruction) (expanded : ExpandedSource)
-    (expands : (SourceInstruction.riscv i).expand = some expanded) (ctx : Ctx Q)
+theorem bundle (i : RiscvInstruction) (expanded : JoltISA.JoltExecution)
+    (expands : (SourceInstruction.riscv i).expand = expanded) (ctx : Ctx Q)
     {Q' : SailJoltState}
     (nextEven : ∀ a, Q'.sail.regs.get? Register.nextPC = some a → a.getLsbD 0 = false)
     (runs : RowsRun expanded.instrs Q Q') : Nonempty (i.equivAssumptions Q) := by
-  cases i <;> simp only [SourceInstruction.expand, Option.some.injEq] at expands <;> subst expands
+  cases i <;> simp only [SourceInstruction.expand, SourceInstruction.riscv,
+    JoltISA.Native.toInstr, JoltISA.Expanded.expand] at expands <;> subst expands
   case JAL rd imm =>
     exact ⟨jalBundle ctx imm fun pc hpc => nextEven _ (jal_target ctx rd imm runs pc hpc)⟩
   case LB rd rs1 imm =>

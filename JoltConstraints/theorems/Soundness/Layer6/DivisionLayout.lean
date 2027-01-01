@@ -13,14 +13,14 @@ open Sail Sail.ConcurrencyInterfaceV1 Sail.ConcurrencyInterfaceV1.PreSail LeanRV
 
 /-- Detect an internal VirtualAdvice row in an unstamped expansion.
 For example, a sequence containing REM's advice row returns true. -/
-private def expandedInternalAdvice : ExpandedSource → Bool
-  | .native row => row.adviceValue?.isSome
-  | .sequence rows => rows.any (·.adviceValue?.isSome)
+private def expandedInternalAdvice : JoltISA.JoltExecution → Bool
+  | .nativeInstr row => row.adviceValue?.isSome
+  | .expandedInstr program => program.instrs.any (·.adviceValue?.isSome)
 
 /-- The source expansion contains an internal VirtualAdvice row.
 For example, REM into x1 satisfies this predicate, whereas AdviceLD does not. -/
 private def SourceInternalAdvice (source : SourceInstruction) : Prop :=
-  source.expand.any expandedInternalAdvice = true
+  expandedInternalAdvice source.expand = true
 
 -- Observe only internal advice, independently of register encodings and values.
 private def programInternalAdvice (program : JoltISA.Program) : Bool :=
@@ -96,7 +96,7 @@ private theorem division_source_kind (kind : DivisionKind) (rd rs1 rs2 : regidx)
   intro zero
   subst rd
   cases kind <;> simp [SourceInternalAdvice, expandedInternalAdvice, DivisionKind.source,
-    SourceInstruction.expand, ExpandedSource.ofPureProgram, isX0,
+    SourceInstruction.expand, JoltISA.Expanded.expand, JoltISA.JoltExecution.ofPureProgram, isX0,
     Instr.canonicalNoOp, Instr.adviceValue?] at advice
 
 /-- A source expansion containing internal advice is one of the division
@@ -108,30 +108,34 @@ private theorem source_advice_kind (source : SourceInstruction)
       source = kind.source rd rs1 rs2 q ∧ rd ≠ .Regidx 0 := by
   -- Classify source constructors once, keeping division programs symbolic.
   cases source <;> rename_i instruction <;> cases instruction
-  case riscv.DIV => exact division_source_kind .div _ _ _ _ advice
-  case riscv.DIVU => exact division_source_kind .divu _ _ _ _ advice
-  case riscv.DIVW => exact division_source_kind .divw _ _ _ _ advice
-  case riscv.DIVUW => exact division_source_kind .divuw _ _ _ _ advice
-  case riscv.REM => exact division_source_kind .rem _ _ _ _ advice
-  case riscv.REMU => exact division_source_kind .remu _ _ _ _ advice
-  case riscv.REMW => exact division_source_kind .remw _ _ _ _ advice
-  case riscv.REMUW => exact division_source_kind .remuw _ _ _ _ advice
+  case expanded.DIV => exact division_source_kind .div _ _ _ _ advice
+  case expanded.DIVU => exact division_source_kind .divu _ _ _ _ advice
+  case expanded.DIVW => exact division_source_kind .divw _ _ _ _ advice
+  case expanded.DIVUW => exact division_source_kind .divuw _ _ _ _ advice
+  case expanded.REM => exact division_source_kind .rem _ _ _ _ advice
+  case expanded.REMU => exact division_source_kind .remu _ _ _ _ advice
+  case expanded.REMW => exact division_source_kind .remw _ _ _ _ advice
+  case expanded.REMUW => exact division_source_kind .remuw _ _ _ _ advice
   -- CSR reads, swaps and bit updates never request internal advice.
-  case riscv.CSRRW | riscv.CSRRS | riscv.CSRRC | riscv.CSRRWI | riscv.CSRRSI | riscv.CSRRCI =>
-    simp only [SourceInternalAdvice, SourceInstruction.expand, ExpandedSource.ofProgram,
-      expandedInternalAdvice, Option.any_some, csrrwProgramAuto_eq, csrrsProgramAuto_eq,
+  case expanded.CSRRW | expanded.CSRRS | expanded.CSRRC
+    | expanded.CSRRWI | expanded.CSRRSI | expanded.CSRRCI =>
+    simp only [SourceInternalAdvice, SourceInstruction.expand,
+      JoltISA.Expanded.expand, JoltISA.JoltExecution.ofProgram,
+      expandedInternalAdvice, csrrwProgramAuto_eq, csrrsProgramAuto_eq,
       csrrcProgramAuto_eq, csrrsProgram, csrrcProgram,
       csrrsiProgram, csrrciProgram, csrrw_no_internalAdvice,
       csrBitUpdate_no_internalAdvice, csrrwi_no_internalAdvice,
       csrImmediateBitUpdate_no_internalAdvice, Bool.false_eq_true] at advice
   -- Move conditional choices through each observer before unfolding the observer.
-  all_goals simp only [SourceInternalAdvice, SourceInstruction.expand, expandedInternalAdvice,
-        ExpandedSource.ofNative, ExpandedSource.ofProgram, ExpandedSource.ofPureProgram,
+  all_goals simp only [SourceInternalAdvice, SourceInstruction.expand,
+        JoltISA.Native.toInstr, JoltISA.Expanded.expand,
+        expandedInternalAdvice.eq_1, expandedInternalAdvice.eq_2,
+        JoltISA.JoltExecution.ofNative, JoltISA.JoltExecution.ofProgram, JoltISA.JoltExecution.ofPureProgram,
         Instr.rewriteNative, Instr.destination?, Instr.canonicalNoOp, Program.instrs,
-        Instr.adviceValue?, Option.any_some, Option.isSome_none, List.any_cons, List.any_nil,
+        Instr.adviceValue?, Option.isSome_none, List.any_cons, List.any_nil,
         Bool.or_false, Bool.false_eq_true, ite_self,
-        ↓apply_ite expandedInternalAdvice, ↓apply_ite Instr.adviceValue?, ↓apply_ite Program.instrs,
-        ↓apply_ite (fun rows : List Instr => rows.any (·.adviceValue?.isSome)),
+        apply_ite expandedInternalAdvice, ↓apply_ite Instr.adviceValue?, ↓apply_ite Program.instrs,
+        ↓apply_ite (@List.any Instr), ↓ite_apply,
         Encoded.LD, Encoded.SD, Encoded.ADDI, Encoded.ADDIW, Encoded.AUIPC,
         Encoded.JALR, Encoded.BEQ, Encoded.BNE, Encoded.BLT,
         Encoded.BGE, Encoded.BLTU, Encoded.BGEU, Encoded.SLTI, Encoded.SLTIU,
@@ -165,16 +169,13 @@ private theorem source_internal_advice_of_rows
     List.mem_map.mpr ⟨row, member, rfl⟩
   unfold SourceInternalAdvice
   cases shape : source.instruction.expand with
-  | none => simp only [shape] at checks
-  | some result =>
-    cases result with
-    | native instruction =>
-      simp only [shape, Option.any_some, expandedInternalAdvice] at checks ⊢
+  | nativeInstr instruction =>
+      simp only [shape, expandedInternalAdvice] at checks ⊢
       rw [checks.1] at inInstructions
       have equal := List.mem_singleton.mp inInstructions
       simpa only [← equal, Option.isSome_iff_ne_none] using hasAdvice
-    | sequence instructions =>
-      simp only [shape, Option.any_some, expandedInternalAdvice] at checks ⊢
+  | expandedInstr program =>
+      simp only [shape, expandedInternalAdvice] at checks ⊢
       rw [checks.1] at inInstructions
       exact List.any_eq_true.mpr ⟨row.instruction, inInstructions,
         Option.isSome_iff_ne_none.mpr hasAdvice⟩
@@ -262,7 +263,7 @@ private theorem source_instructionAt
 private theorem division_source_expand (kind : DivisionKind) (rd rs1 rs2 : regidx)
     (q : BitVec 64) :
     (kind.source rd rs1 rs2 q).expand =
-      some (.ofPureProgram rd (kind.program rd rs1 rs2 q)) := by
+      .ofPureProgram rd (kind.program rd rs1 rs2 q) := by
   cases kind <;> rfl
 
 private theorem divisionRows_arithmetic (rows : List Instr) (safe : DivisionRows rows) :
@@ -285,7 +286,7 @@ private theorem expanded_division_shape
   have notX0 : isX0 rd = false := Bool.eq_false_iff.mpr fun zero =>
     nonzero (ExpansionRows.regidx_zero_of_isX0 zero)
   have checks := ExpansionFacts.expand_instruction_checks source rows emits
-  rw [sourceEq, division_source_expand, ExpandedSource.ofPureProgram, notX0] at checks
+  rw [sourceEq, division_source_expand, JoltISA.JoltExecution.ofPureProgram, notX0] at checks
   simp only [Bool.false_eq_true, ↓reduceIte] at checks
   rw [checks.1]
   obtain ⟨patched, single⟩ := division_program_advice_shape kind rd rs1 rs2 q nonzero

@@ -1,3 +1,5 @@
+import JoltConstraints.theorems.register_encoding
+import JoltBytecode.InstructionEquivalence.ProofSupport.Projection
 import JoltConstraints.theorems.Completeness.Helpers.HostIOFrame
 import JoltConstraints.theorems.Completeness.Helpers.FloorMemory
 import JoltConstraints.translation.witness.helpers.rd_inc
@@ -705,66 +707,15 @@ theorem register42_instruction_preserves_other
      subst t
      rfl)
 
-/-- Canonical source for one Rust/Jolt register witness address. -/
-def register42_srcOfAddress (address : Fin 128) : JoltISA.Src :=
-  if address.val < 32 then
-    .xreg (.Regidx (BitVec.ofNat 5 address.val))
-  else
-    .vreg (BitVec.ofNat 7 address.val)
-
-theorem register42_srcOfAddress_address (address : Fin 128) :
-    TraceWitness.sourceRegisterAddress (register42_srcOfAddress address) =
-      address := by
-  by_cases h : address.val < 32
-  · simp only [register42_srcOfAddress, h, ↓reduceIte,
-      TraceWitness.sourceRegisterAddress]
-    apply Fin.ext
-    simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
-  · simp only [register42_srcOfAddress, h, ↓reduceIte,
-      TraceWitness.sourceRegisterAddress]
-    apply Fin.ext
-    simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt address.isLt]
-
-theorem register42_canonical_vreg_ge32 (vr : JoltISA.VReg)
-    (hcanon : JoltRegisterEncoding.destinationIsCanonical (.vreg vr) = true) :
-    32 ≤ vr.toNat := by
-  by_contra hlt
-  have hn : vr.toNat ≤ 31 := by omega
-  interval_cases h : vr.toNat <;>
-    simp [JoltRegisterEncoding.destinationIsCanonical,
-      JoltISA.joltRegisterSlot, h] at hcanon
-
 theorem register42_srcOfDestinationAddress (dst : JoltISA.Dst)
-    (hcanon : JoltRegisterEncoding.destinationIsCanonical dst = true) :
-    register42_srcOfAddress (TraceWitness.destinationRegisterAddress dst) =
+    (hcanon : JoltISA.RegisterEncoding.destinationIsCanonical dst = true) :
+    TraceWitness.sourceOfRegisterAddress (TraceWitness.destinationRegisterAddress dst) =
       register42_dstAsSrc dst := by
-  cases dst with
-  | xreg rd =>
-      cases rd with
-      | Regidx bits =>
-          have hlt : bits.toNat < 32 := bits.isLt
-          have haddr :
-              (TraceWitness.destinationRegisterAddress
-                (.xreg (.Regidx bits))).val = bits.toNat := by
-            have hlt128 : bits.toNat < 128 := by omega
-            simp [TraceWitness.destinationRegisterAddress,
-              BitVec.toNat_setWidth, Nat.mod_eq_of_lt hlt128]
-          simp [register42_srcOfAddress, haddr, hlt,
-            register42_dstAsSrc]
-  | vreg vr =>
-      have hge := register42_canonical_vreg_ge32 vr hcanon
-      simp [register42_srcOfAddress,
-        TraceWitness.destinationRegisterAddress,
-        register42_dstAsSrc, hge]
-
-theorem register42_instruction_destination_canonical
-    (instr : JoltISA.Instr) (dst : JoltISA.Dst)
-    (hcanon : JoltRegisterEncoding.instructionIsCanonical instr = true)
-    (hdst : instr.destination? = some dst) :
-    JoltRegisterEncoding.destinationIsCanonical dst = true := by
-  cases instr <;>
-    simp_all [JoltISA.Instr.destination?,
-      JoltRegisterEncoding.instructionIsCanonical]
+  have canonical : JoltISA.RegisterEncoding.sourceIsCanonical (register42_dstAsSrc dst) = true := by
+    cases dst <;> exact hcanon
+  have decoded := JoltConstraints.RegisterEncoding.source_decode_encode
+    (register42_dstAsSrc dst) canonical
+  cases dst <;> exact decoded
 
 theorem register42_capturedDestinationValue
     (dst : JoltISA.Dst) (s : SailJoltState) :
@@ -809,15 +760,15 @@ theorem register42_row_step
     {joltInstance : JoltInstance SourceInstruction} {privateInputs : JoltPrivateInputs} (trace : HonestTrace joltInstance privateInputs)
     (register : Fin 128) (t : Fin p.traceLength)
     (hb : t.val < trace.rows.size) :
-    ((JoltISA.sourceValue (register42_srcOfAddress register)
+    ((JoltISA.sourceValue (TraceWitness.sourceOfRegisterAddress register)
       (trace.rows[t.val]'hb).postState).toNat : F) =
-      ((JoltISA.sourceValue (register42_srcOfAddress register)
+      ((JoltISA.sourceValue (TraceWitness.sourceOfRegisterAddress register)
         (trace.rows[t.val]'hb).preState).toNat : F) +
       TraceWitness.RdWa p trace register t * TraceWitness.RdInc p trace t := by
   let i : Fin trace.rows.size := ⟨t.val, hb⟩
   let row := trace.row i (by omega)
   let instr := trace.bytecode[row.rowIndex].instruction
-  let src := register42_srcOfAddress register
+  let src := TraceWitness.sourceOfRegisterAddress register
   have ha := trace.rowAssumptions i
   have hready : ∀ rd, Assumptions.XRegReadable rd row.preState.sail := ha.xRegReadable
   have hwa := register42_RdWa_real (F := F) p trace t hb register
@@ -831,7 +782,7 @@ theorem register42_row_step
     unfold TraceWitness.RdInc
     simp only [dite_eq_left hb]
     rfl
-  have hcanon : JoltRegisterEncoding.instructionIsCanonical instr = true :=
+  have hcanon : JoltISA.RegisterEncoding.instructionIsCanonical instr = true :=
     trace.registerOperandsCanonical row.rowIndex
   have hframe (hneq : ∀ dst, instr.destination? = some dst →
       src ≠ register42_dstAsSrc dst) :
@@ -854,7 +805,7 @@ theorem register42_row_step
         register42_rdValue_eq_destination, hd, hwa, hd]
       simp [hs]
   | some dst =>
-      have hcanondst := register42_instruction_destination_canonical instr dst hcanon hd
+      have hcanondst := JoltConstraints.RegisterEncoding.instruction_destination_canonical instr dst hcanon hd
       have hsrcdst := register42_srcOfDestinationAddress dst hcanondst
       by_cases hselected : register = TraceWitness.destinationRegisterAddress dst
       · have hsrc : src = register42_dstAsSrc dst := by
@@ -870,9 +821,9 @@ theorem register42_row_step
           rw [← hsrcdst] at heq
           have hadd := congrArg TraceWitness.sourceRegisterAddress heq
           change TraceWitness.sourceRegisterAddress
-            (register42_srcOfAddress register) = _ at hadd
-          rw [register42_srcOfAddress_address] at hadd
-          rw [register42_srcOfAddress_address] at hadd
+            (TraceWitness.sourceOfRegisterAddress register) = _ at hadd
+          rw [JoltConstraints.RegisterEncoding.sourceOfRegisterAddress_address] at hadd
+          rw [JoltConstraints.RegisterEncoding.sourceOfRegisterAddress_address] at hadd
           exact hselected hadd
         have hs := hframe (by intro d h; rw [hd] at h; cases h; exact hneq)
         rw [hwa]
