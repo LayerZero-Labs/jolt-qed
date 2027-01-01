@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.Completeness.Helpers.RegistersValProofHelpers
 import JoltConstraints.theorems.Completeness.Helpers.PrefixSum
-import JoltConstraints.translation.witness_helpers.registers_val
+import JoltConstraints.translation.witness.helpers.registers_val
 
 open LeanRV64D
 

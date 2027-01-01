@@ -1,7 +1,7 @@
 import JoltConstraints.theorems.Completeness.Helpers.HostIOFrame
 import JoltConstraints.theorems.Completeness.Helpers.FloorMemory
-import JoltConstraints.translation.witness_helpers.rd_inc
-import JoltConstraints.translation.witness_helpers.rd_wa
+import JoltConstraints.translation.witness.helpers.rd_inc
+import JoltConstraints.translation.witness.helpers.rd_wa
 
 open LeanRV64D
 

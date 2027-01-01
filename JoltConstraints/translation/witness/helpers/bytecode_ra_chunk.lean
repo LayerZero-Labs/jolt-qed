@@ -1,0 +1,19 @@
+import JoltConstraints.translation.witness.helpers.address_chunk
+import JoltConstraints.translation.witness.helpers.pc
+
+open LeanRV64D
+
+set_option autoImplicit false
+
+namespace TraceWitness
+
+-- Rust: `crates/jolt-witness/src/witnesses/one_hot.rs` (`BytecodeRaChunk`).
+-- Encode the static bytecode slot, not the trace position: executing the same
+-- instruction twice selects the same address. Padding selects slot 0.
+noncomputable def BytecodeRaChunk {F : Type} [Field F] (p : WitnessParams)
+    (trace : Trace) :
+    Fin p.bytecodeChunks → Fin (2 ^ p.chunkBits) → Fin p.traceLength → F :=
+  fun chunk entry t =>
+    addressChunkEntry p.chunkBits chunk (some (bytecodePc trace t.val)) entry
+
+end TraceWitness

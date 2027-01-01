@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.trace_interface
 import JoltConstraints.theorems.ProgramLayout
-import JoltConstraints.translation.witness_helpers.destination_capture
+import JoltConstraints.translation.witness.helpers.destination_capture
 
 open LeanRV64D
 

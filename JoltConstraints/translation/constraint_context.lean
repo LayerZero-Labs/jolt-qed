@@ -1,4 +1,4 @@
-import JoltConstraints.translation.witness_helpers.ram_state
+import JoltConstraints.translation.witness.helpers.ram_state
 import JoltConstraints.translation.verifier_sizes
 
 open LeanRV64D

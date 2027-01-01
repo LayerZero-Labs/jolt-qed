@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.Completeness.Helpers.TracePCProofHelpers
 import JoltConstraints.translation.Constraints.NextUnexpandedPCEqLookupIfJump
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.theorems.witness_domain
 import JoltConstraints.theorems.Completeness.Helpers.JumpReturnProofHelpers
 

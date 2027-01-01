@@ -3,7 +3,7 @@ import JoltConstraints.theorems.Completeness.Helpers.RegistersReadProofHelpers
 import JoltConstraints.theorems.Soundness.Layer5.TapeSemantics
 import JoltConstraints.theorems.Soundness.Layer5.RuntimeAdvice
 import JoltConstraints.theorems.Completeness.Helpers.LookupWriteProofHelpers
-import JoltConstraints.translation.witness_helpers.ram_address
+import JoltConstraints.translation.witness.helpers.ram_address
 
 open LeanRV64D
 

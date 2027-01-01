@@ -1,5 +1,5 @@
 import JoltConstraints.translation.Constraints.RamAddrEqRs1PlusImmMinusLookupIfLoadStore
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.theorems.witness_domain
 import JoltConstraints.theorems.Completeness.Helpers.AddressWindow
 

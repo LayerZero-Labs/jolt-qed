@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.Soundness.Layer5.TapeTrace
 import JoltConstraints.theorems.execution_facts
-import JoltConstraints.translation.witness_helpers.ram_state
+import JoltConstraints.translation.witness.helpers.ram_state
 
 open LeanRV64D
 

@@ -1,5 +1,5 @@
-import JoltConstraints.translation.witness_helpers.ram_ra_chunk
-import JoltConstraints.translation.witness_params
+import JoltConstraints.translation.witness.helpers.ram_ra_chunk
+import JoltConstraints.translation.witness.honest_witness
 
 open LeanRV64D
 

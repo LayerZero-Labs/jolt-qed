@@ -4,7 +4,7 @@
 -- Per-kind flags, lookup table and RAF flag: crates/jolt-riscv (`Flags`),
 -- crates/jolt-lookup-tables (`InstructionLookupTable`) and crates/jolt-witness
 -- (`InstructionRafFlag::extract`).
-import JoltConstraints.translation.witness
+import JoltConstraints.translation.witness.witness
 
 set_option autoImplicit false
 

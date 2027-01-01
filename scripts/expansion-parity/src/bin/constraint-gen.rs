@@ -757,7 +757,7 @@ fn kinds_lean(commit: &str, data: &[KindData], stamps: &[(Stamp, BTreeSet<usize>
          -- (`InstructionRafFlag::extract`).",
     );
     s.push_str(
-        "import JoltConstraints.translation.witness\n\n\
+        "import JoltConstraints.translation.witness.witness\n\n\
          set_option autoImplicit false\n\n\
          namespace JoltConstraints.ConstraintGen.Generated\n\n",
     );

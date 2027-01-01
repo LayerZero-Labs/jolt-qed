@@ -1,6 +1,6 @@
 import JoltConstraints.translation.Constraints.BytecodeReadData
-import JoltConstraints.translation.witness_helpers.register_address
-import JoltConstraints.translation.witness_helpers.destination_capture
+import JoltConstraints.translation.witness.helpers.register_address
+import JoltConstraints.translation.witness.helpers.destination_capture
 
 open LeanRV64D
 

@@ -1,4 +1,4 @@
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.translation.Constraints.RamValFinalEqInitialPlusRamInc
 import JoltConstraints.theorems.Completeness.Helpers.RamHistoryReplay
 

@@ -1,7 +1,7 @@
 import JoltConstraints.theorems.Completeness.Helpers.RamReadSelection
 import JoltConstraints.translation.Constraints.RamReadValueEqRamRead
 import JoltConstraints.theorems.Completeness.Helpers.RamReadSelection
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 
 open LeanRV64D
 

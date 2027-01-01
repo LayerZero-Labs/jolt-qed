@@ -1,4 +1,4 @@
-import JoltConstraints.translation.witness
+import JoltConstraints.translation.witness.witness
 import JoltBytecode.MathlibTactics
 import LeanRV64D.Defs
 
