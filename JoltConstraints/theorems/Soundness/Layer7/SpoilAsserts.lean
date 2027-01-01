@@ -126,11 +126,11 @@ theorem represented_spoil_asserts_pass
     (Array.getElem_mem_toList run.rows[index].rowIndex.isLt)
     lhs rhs imm instructionIs nonzero
   have left := represented.rs1 cycle inRun (by
-    simpa only [cycle, instructionIs, JoltConstraints.bytecodeRs1Register,
-      Option.mem_some_iff, forall_eq'] using nonTemporary lhs (by simp))
+    simpa only [cycle, instructionIs, JoltConstraints.bytecodeRs1Register, JoltISA.Instr.rs1Operand?,
+      Option.map_some, Option.mem_some_iff, forall_eq'] using nonTemporary lhs (by simp))
   have right := represented.rs2 cycle inRun (by
-    simpa only [cycle, instructionIs, JoltConstraints.bytecodeRs2Register,
-      Option.mem_some_iff, forall_eq'] using nonTemporary rhs (by simp))
+    simpa only [cycle, instructionIs, JoltConstraints.bytecodeRs2Register, JoltISA.Instr.rs2Operand?,
+      Option.map_some, Option.mem_some_iff, forall_eq'] using nonTemporary rhs (by simp))
   simp only [TraceWitness.Rs1Value, TraceWitness.Rs2Value, cycle,
     inRun, ↓reduceDIte, ← Fin.getElem_fin, instructionIs] at left right
   have inputs := JoltConstraints.Soundness.instructionInputs_of_selected_bytecode

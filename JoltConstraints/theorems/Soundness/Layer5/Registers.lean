@@ -25,7 +25,7 @@ structure RegisterAgreement (witness : WitnessType F params)
   present : AllRegistersPresent state.sail
   values : ∀ register : Fin 128,
     witness.RegistersVal register t =
-      ((sourceValue (JoltRegisterEncoding.source (BitVec.ofFin register)) state).toNat : F)
+      ((sourceValue (JoltISA.RegisterEncoding.source (BitVec.ofFin register)) state).toNat : F)
 
 /-- The register table agrees with `state` on the registers satisfying `live`,
 and every Sail register is present so execution reads can succeed.
@@ -38,7 +38,7 @@ structure RegisterAgreementOn (live : Fin 128 → Prop) (witness : WitnessType F
   present : AllRegistersPresent state.sail
   values : ∀ register : Fin 128, live register →
     witness.RegistersVal register t =
-      ((sourceValue (JoltRegisterEncoding.source (BitVec.ofFin register)) state).toNat : F)
+      ((sourceValue (JoltISA.RegisterEncoding.source (BitVec.ofFin register)) state).toNat : F)
 
 /-- Agreement on `live` implies agreement on `smaller` when every register in
 `smaller` belongs to `live`; all Sail registers remain present.
@@ -105,13 +105,13 @@ theorem readSrc_of_present (source : Src) (state : SailJoltState)
 For example, a live temporary 40 can supply a division assertion operand. -/
 theorem RegisterAgreementOn.read {live : Fin 128 → Prop} {t : Fin params.traceLength} {state : SailJoltState}
     (agrees : RegisterAgreementOn live witness t state) (source : Src)
-    (canonical : JoltRegisterEncoding.sourceIsCanonical source = true)
+    (canonical : JoltISA.RegisterEncoding.sourceIsCanonical source = true)
     (sourceLive : live (TraceWitness.sourceRegisterAddress source)) :
     readSrc source state = .ok (sourceValue source state) state ∧
       witness.RegistersVal (TraceWitness.sourceRegisterAddress source) t =
         ((sourceValue source state).toNat : F) := by
   refine ⟨readSrc_of_present source state agrees.present, ?_⟩
-  simpa only [source_decode_encode source canonical] using
+  simpa only [JoltConstraints.RegisterEncoding.source_decode_encode source canonical] using
     agrees.values (TraceWitness.sourceRegisterAddress source) sourceLive
 
 /-- A canonical operand reads successfully, and the value read is represented
@@ -119,7 +119,7 @@ by its register-table entry.
 For example, a canonical x1 operand agrees with table address 1. -/
 theorem RegisterAgreement.read {t : Fin params.traceLength} {state : SailJoltState}
     (agrees : RegisterAgreement witness t state) (source : Src)
-    (canonical : JoltRegisterEncoding.sourceIsCanonical source = true) :
+    (canonical : JoltISA.RegisterEncoding.sourceIsCanonical source = true) :
     readSrc source state = .ok (sourceValue source state) state ∧
       witness.RegistersVal (TraceWitness.sourceRegisterAddress source) t =
         ((sourceValue source state).toNat : F) := by
@@ -130,13 +130,13 @@ def destinationSource : Dst → Src
   | .vreg register => .vreg register
 
 theorem source_of_destination (destination : Dst)
-    (canonical : JoltRegisterEncoding.destinationIsCanonical destination = true) :
-    JoltRegisterEncoding.source
+    (canonical : JoltISA.RegisterEncoding.destinationIsCanonical destination = true) :
+    JoltISA.RegisterEncoding.source
       (BitVec.ofFin (TraceWitness.destinationRegisterAddress destination)) =
         destinationSource destination := by
   cases destination with
-  | xreg register => exact source_decode_encode (.xreg register) canonical
-  | vreg register => exact source_decode_encode (.vreg register) canonical
+  | xreg register => exact JoltConstraints.RegisterEncoding.source_decode_encode (.xreg register) canonical
+  | vreg register => exact JoltConstraints.RegisterEncoding.source_decode_encode (.vreg register) canonical
 
 theorem sourceValue_writeDst_other (destination : Dst) (source : Src)
     (value : BitVec 64) (pre post : SailJoltState)
@@ -271,7 +271,7 @@ theorem RegisterAgreementOn.write {live : Fin 128 → Prop}
     rw [registersVal_x0 charAbove2pow128Minus2pow64 context equations]
     change (0 : F) = ((0 : BitVec 64).toNat : F)
     simp
-  have canonical := instruction_destination_canonical _ _
+  have canonical := JoltConstraints.RegisterEncoding.instruction_destination_canonical _ _
     (bytecodeRow_rowOk context rowIs).canonical destinationIs
   rw [registersVal_succ_of_selected_bytecode (two_pow_127_lt_char charAbove2pow128Minus2pow64)
     context equations register t next chosen selected]
@@ -283,7 +283,7 @@ theorem RegisterAgreementOn.write {live : Fin 128 → Prop}
       sourceValue_writeDst_same destination value pre post zero written]
   · rw [ite_eq_right same, agrees.values register (member.resolve_right same)]
     rw [sourceValue_writeDst_other destination _ value pre post
-      (by simpa only [source_encode_decode, BitVec.toFin_ofFin] using same)
+      (by simpa only [JoltConstraints.RegisterEncoding.source_encode_decode, BitVec.toFin_ofFin] using same)
       agrees.present written]
 
 /-- A selected instruction's successful destination write extends register

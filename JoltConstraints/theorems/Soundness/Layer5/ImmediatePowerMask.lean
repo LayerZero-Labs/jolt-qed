@@ -66,10 +66,12 @@ variable {F : Type} [Field F] {params : WitnessParams} {live : Fin 128 → Prop}
 
 include context rowIs instructionIs in
 private theorem immediatePowerMask_canonical :
-    JoltRegisterEncoding.destinationIsCanonical destination = true := by
+    JoltISA.RegisterEncoding.destinationIsCanonical destination = true := by
   cases operation <;>
     simpa only [instructionIs, ImmediatePowerMask.instruction,
-      JoltRegisterEncoding.instructionIsCanonical] using
+      JoltISA.RegisterEncoding.instructionIsCanonical,
+      JoltISA.Instr.destination?, JoltISA.Instr.rs1Operand?, JoltISA.Instr.rs2Operand?,
+      Option.all_some, Option.all_none, Bool.and_true, Bool.true_and] using
       (bytecodeRow_rowOk context rowIs).canonical
 
 include charAbove2pow128Minus2pow64 context equations selected rowIs instructionIs

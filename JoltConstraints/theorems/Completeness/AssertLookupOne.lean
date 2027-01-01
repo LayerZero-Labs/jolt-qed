@@ -1,5 +1,5 @@
 import JoltConstraints.translation.Constraints.AssertLookupOne
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.theorems.witness_domain
 
 open LeanRV64D

@@ -100,7 +100,7 @@ theorem destination_flags (instruction : JoltISA.Instr) {register : Fin 128}
     JoltMetadata.opcodeFlag instruction .Load = true ∨
       JoltMetadata.opcodeFlag instruction .Jump = true ∨
       JoltMetadata.opcodeFlag instruction .WriteLookupOutputToRD = true := by
-  cases instruction <;> simp_all [bytecodeRdRegister, JoltMetadata.opcodeFlag]
+  cases instruction <;> simp_all [bytecodeRdRegister, JoltISA.Instr.destination?, JoltMetadata.opcodeFlag]
 
 /-- A jump row writes a 64-bit word, its return address.
 The jump ends its source instruction, so the program image's no-wrap field bounds

@@ -9,10 +9,6 @@ def Trace.stateBefore (trace : Trace) : Nat → SailJoltState
   | 0 => trace.initialState
   | n + 1 => (trace.rows[n]?.map (·.postState)).getD trace.initialState
 
-def ExpandedSource.instrs : ExpandedSource → List JoltISA.Instr
-  | .native instruction => [instruction]
-  | .sequence instructions => instructions
-
 theorem rewriteNative_no_halt (instruction : JoltISA.Instr)
     (notHalt : instruction.haltKind?.isNone = true) :
     instruction.rewriteNative.haltKind?.isNone = true := by
@@ -20,58 +16,44 @@ theorem rewriteNative_no_halt (instruction : JoltISA.Instr)
   split <;> (try split) <;> (try split) <;>
     first | rfl | exact notHalt
 
-theorem SourceInstruction.expand_no_halts (source : SourceInstruction) (expanded : ExpandedSource)
-    (expands : source.expand = some expanded) (notHalt : source.haltKind? = none) :
+theorem SourceInstruction.expand_no_halts (source : SourceInstruction) (expanded : JoltISA.JoltExecution)
+    (expands : source.expand = expanded) (notHalt : source.haltKind? = none) :
     expanded.instrs.all (fun instruction => instruction.haltKind?.isNone) = true := by
-  cases source with
-  | riscv instruction =>
-    cases instruction <;>
-      simp only [SourceInstruction.expand, Option.some.injEq, SourceInstruction.haltKind?, reduceCtorEq]
-        at expands notHalt <;>
-      subst expands <;>
-      simp only [
-        ExpandedSource.ofNative, ExpandedSource.ofProgram, ExpandedSource.ofPureProgram,
-        JoltISA.csrReadInto, JoltISA.csrImmediateBitUpdateProgram, JoltISA.amoadddProgramAuto,
-        JoltISA.amoaddwProgramAuto, JoltISA.amoanddProgramAuto, JoltISA.amoandwProgramAuto,
-        JoltISA.amomaxdProgramAuto, JoltISA.amomaxudProgramAuto, JoltISA.amomaxuwProgramAuto,
-        JoltISA.amomaxwProgramAuto, JoltISA.amomindProgramAuto, JoltISA.amominudProgramAuto,
-        JoltISA.amominuwProgramAuto, JoltISA.amominwProgramAuto, JoltISA.amoordProgramAuto,
-        JoltISA.amoorwProgramAuto, JoltISA.amoswapdProgramAuto, JoltISA.amoswapwProgramAuto,
-        JoltISA.amoxordProgramAuto, JoltISA.amoxorwProgramAuto, JoltISA.csrrcProgramAuto,
-        JoltISA.csrrciProgram, JoltISA.csrrsProgramAuto, JoltISA.csrrsiProgram,
-        JoltISA.csrrwProgramAuto, JoltISA.csrrwiProgram, JoltISA.divProgramAuto,
-        JoltISA.divuProgramAuto, JoltISA.divuwProgramAuto, JoltISA.divwProgramAuto,
-        JoltISA.ecallProgramAuto, JoltISA.lbProgramAuto, JoltISA.lbuProgramAuto,
-        JoltISA.lhProgramAuto, JoltISA.lhuProgramAuto, JoltISA.lrdProgramAuto,
-        JoltISA.lrwProgramAuto, JoltISA.lwProgramAuto, JoltISA.lwuProgramAuto,
-        JoltISA.mretProgramAuto, JoltISA.mulhProgramAuto, JoltISA.mulhsuProgramAuto,
-        JoltISA.remProgramAuto, JoltISA.remuProgramAuto, JoltISA.remuwProgramAuto,
-        JoltISA.remwProgramAuto, JoltISA.sbProgramAuto, JoltISA.scdProgramAuto,
-        JoltISA.scwProgramAuto, JoltISA.shProgramAuto, JoltISA.sllProgramAuto,
-        JoltISA.slliProgramAuto, JoltISA.slliwProgramAuto, JoltISA.sllwProgramAuto,
-        JoltISA.sraProgramAuto, JoltISA.sraiProgramAuto, JoltISA.sraiwProgramAuto,
-        JoltISA.srawProgramAuto, JoltISA.srlProgramAuto, JoltISA.srliProgramAuto,
-        JoltISA.srliwProgramAuto, JoltISA.srlwProgramAuto, JoltISA.swProgramAuto] <;>
-      repeat' split
-    all_goals first
-      | rfl
-      | (simp only [ExpandedSource.instrs, List.all_cons, List.all_nil, Bool.and_true]
-         apply rewriteNative_no_halt
-         rfl)
-  | jolt instruction =>
-    cases instruction <;>
-      simp only [SourceInstruction.expand, Option.some.injEq, SourceInstruction.haltKind?, reduceCtorEq]
-        at expands notHalt <;>
-      subst expands <;>
-      simp only [
-        ExpandedSource.ofNative, ExpandedSource.ofProgram, JoltISA.advicelbProgramAuto,
-        JoltISA.adviceldProgramAuto, JoltISA.advicelhProgramAuto, JoltISA.advicelwProgramAuto] <;>
-      repeat' split
-    all_goals first
-      | rfl
-      | (simp only [ExpandedSource.instrs, List.all_cons, List.all_nil, Bool.and_true]
-         apply rewriteNative_no_halt
-         rfl)
+  cases source <;> rename_i instruction <;> cases instruction <;>
+    simp only [SourceInstruction.expand,
+      JoltISA.Native.toInstr, JoltISA.Expanded.expand, SourceInstruction.haltKind?, reduceCtorEq]
+      at expands notHalt <;>
+    subst expands <;>
+    simp only [
+      JoltISA.JoltExecution.ofNative, JoltISA.JoltExecution.ofProgram, JoltISA.JoltExecution.ofPureProgram,
+      JoltISA.csrReadInto, JoltISA.csrImmediateBitUpdateProgram, JoltISA.amoadddProgramAuto,
+      JoltISA.amoaddwProgramAuto, JoltISA.amoanddProgramAuto, JoltISA.amoandwProgramAuto,
+      JoltISA.amomaxdProgramAuto, JoltISA.amomaxudProgramAuto, JoltISA.amomaxuwProgramAuto,
+      JoltISA.amomaxwProgramAuto, JoltISA.amomindProgramAuto, JoltISA.amominudProgramAuto,
+      JoltISA.amominuwProgramAuto, JoltISA.amominwProgramAuto, JoltISA.amoordProgramAuto,
+      JoltISA.amoorwProgramAuto, JoltISA.amoswapdProgramAuto, JoltISA.amoswapwProgramAuto,
+      JoltISA.amoxordProgramAuto, JoltISA.amoxorwProgramAuto, JoltISA.csrrcProgramAuto,
+      JoltISA.csrrciProgram, JoltISA.csrrsProgramAuto, JoltISA.csrrsiProgram,
+      JoltISA.csrrwProgramAuto, JoltISA.csrrwiProgram, JoltISA.divProgramAuto,
+      JoltISA.divuProgramAuto, JoltISA.divuwProgramAuto, JoltISA.divwProgramAuto,
+      JoltISA.ecallProgramAuto, JoltISA.lbProgramAuto, JoltISA.lbuProgramAuto,
+      JoltISA.lhProgramAuto, JoltISA.lhuProgramAuto, JoltISA.lrdProgramAuto,
+      JoltISA.lrwProgramAuto, JoltISA.lwProgramAuto, JoltISA.lwuProgramAuto,
+      JoltISA.mretProgramAuto, JoltISA.mulhProgramAuto, JoltISA.mulhsuProgramAuto,
+      JoltISA.remProgramAuto, JoltISA.remuProgramAuto, JoltISA.remuwProgramAuto,
+      JoltISA.remwProgramAuto, JoltISA.sbProgramAuto, JoltISA.scdProgramAuto,
+      JoltISA.scwProgramAuto, JoltISA.shProgramAuto, JoltISA.sllProgramAuto,
+      JoltISA.slliProgramAuto, JoltISA.slliwProgramAuto, JoltISA.sllwProgramAuto,
+      JoltISA.sraProgramAuto, JoltISA.sraiProgramAuto, JoltISA.sraiwProgramAuto,
+      JoltISA.srawProgramAuto, JoltISA.srlProgramAuto, JoltISA.srliProgramAuto,
+      JoltISA.srliwProgramAuto, JoltISA.srlwProgramAuto, JoltISA.swProgramAuto, JoltISA.advicelbProgramAuto,
+      JoltISA.advicelhProgramAuto, JoltISA.advicelwProgramAuto, JoltISA.adviceldProgramAuto] <;>
+    repeat' split
+  all_goals first
+    | rfl
+    | (simp only [JoltISA.JoltExecution.instrs, List.all_cons, List.all_nil, Bool.and_true]
+       apply rewriteNative_no_halt
+       rfl)
 
 def RowsRun : List JoltISA.Instr → SailJoltState → SailJoltState → Prop
   | [], js, js' => js' = js
@@ -143,27 +125,23 @@ theorem expand_program_block (image : Rv64ProgramImage SourceInstruction)
 
 theorem expand_instruction_instrs (source : SourceInstructionRow SourceInstruction)
     (rows : List JoltInstructionRow) (expanded : expand_instruction source = some rows) :
-    ∃ result, source.instruction.expand = some result ∧ rows.map (·.instruction) = result.instrs := by
+    ∃ result, source.instruction.expand = result ∧ rows.map (·.instruction) = result.instrs := by
   unfold expand_instruction at expanded
+  refine ⟨source.instruction.expand, rfl, ?_⟩
   cases expands : source.instruction.expand with
-  | none =>
-    rw [expands] at expanded
-    cases expanded
-  | some result =>
-    refine ⟨result, rfl, ?_⟩
-    rw [expands] at expanded
-    cases result with
-    | native instruction =>
+  | nativeInstr instruction =>
+      rw [expands] at expanded
       simp only [Option.some.injEq] at expanded
       subst expanded
       rfl
-    | sequence instructions =>
+  | expandedInstr program =>
+      rw [expands] at expanded
       simp only at expanded
       split at expanded
       · cases expanded
       · simp only [Option.some.injEq] at expanded
         subst expanded
-        simp [stamp_sequence, ExpandedSource.instrs, Function.comp_def]
+        simp [stamp_sequence, JoltISA.JoltExecution.instrs, Function.comp_def]
 
 theorem SourceInstruction.first_row_halts (source : SourceInstructionRow SourceInstruction)
     (rows : List JoltInstructionRow) (expanded : expand_instruction source = some rows)
@@ -175,12 +153,14 @@ theorem SourceInstruction.first_row_halts (source : SourceInstructionRow SourceI
   split at halts
   · rename_i isHalt
     rw [isHalt] at expanded
-    simp only [SourceInstruction.expand, ExpandedSource.ofNative, Option.some.injEq] at expanded halts
+    simp only [SourceInstruction.expand,
+      JoltISA.Native.toInstr, JoltISA.JoltExecution.ofNative, Option.some.injEq] at expanded halts
     subst expanded halts
     rfl
   · rename_i isHalt
     rw [isHalt] at expanded
-    simp only [SourceInstruction.expand, ExpandedSource.ofProgram, JoltISA.ebreakProgramAuto,
+    simp only [SourceInstruction.expand,
+      JoltISA.Expanded.expand, JoltISA.JoltExecution.ofProgram, JoltISA.ebreakProgramAuto,
       JoltISA.Program.instrs, Option.some.injEq] at expanded halts
     simp [MAX_FINAL_ROWS_PER_SOURCE] at expanded
     subst expanded halts
@@ -280,12 +260,12 @@ theorem HonestTrace.source_block {x : JoltInstance SourceInstruction}
     (n : Nat) (row : TraceRow trace.bytecode) (atN : trace.rows[n]? = some row)
     (startsSource : trace.bytecode[row.rowIndex].starts_source) (notHalt : ¬ row.Halts) :
     ∃ (source : SourceInstructionRow SourceInstruction) (i : RiscvInstruction)
-      (expanded : ExpandedSource) (m : Nat) (next : TraceRow trace.bytecode),
+      (expanded : JoltISA.JoltExecution) (m : Nat) (next : TraceRow trace.bytecode),
       source ∈ x.program.instructions.toList ∧ source.instruction = .riscv i ∧
       source.instruction.haltKind? = none ∧
       source.address = trace.bytecode[row.rowIndex].address ∧
       source.is_compressed = source_is_compressed trace.bytecode row.rowIndex ∧
-      source.instruction.expand = some expanded ∧
+      source.instruction.expand = expanded ∧
       RowsRun expanded.instrs row.preState (trace.stateBefore m) ∧
       n < m ∧ trace.rows[m]? = some next ∧ trace.bytecode[next.rowIndex].starts_source := by
   obtain ⟨source, member, rows, expanded, block⟩ := expand_program_block x.program trace.bytecode
@@ -332,4 +312,3 @@ theorem HonestTrace.source_block {x : JoltInstance SourceInstruction}
       shape.compressed _ (by omega)]
     simp
   · simpa only [List.drop_zero, sameInstrs] using runs
-

@@ -412,17 +412,15 @@ theorem expanded_control_read_not_temporary
   have checks := ExpansionFacts.expand_instruction_checks source rows sourceExpanded
   have instructionIn := List.mem_map_of_mem (f := JoltInstructionRow.instruction) rowIn
   cases sourceExpansion : source.instruction.expand with
-  | none => simp only [sourceExpansion] at checks
-  | some result =>
-    cases result with
-    | native instruction =>
+  | nativeInstr instruction =>
       simp only [sourceExpansion] at checks
       rw [checks.1, List.mem_singleton] at instructionIn
       have noRead := ExpansionTempLiveness.firstAccessIsWrite_head_no_read temp instruction []
         (liveOf _ (ExpansionFacts.nativeRowOk_tempsReadAfterWrite instruction checks.2.1))
       rw [instructionIn, noRead] at isRead
       cases isRead
-    | sequence instructions =>
+  | expandedInstr program =>
+      let instructions := program.instrs
       simp only [sourceExpansion] at checks
       rw [checks.1] at instructionIn
       rcases control with branch | ⟨dst, base, imm, jump⟩
@@ -1266,7 +1264,7 @@ theorem selected_jalr_lookup_target
   have charAbove2pow127 := JoltConstraints.Soundness.two_pow_127_lt_char joltField
   have read := selected_operand_register charAbove2pow127 joltInstance
     privateInputs witness context equations cycle slot selected row present false
-    (TraceWitness.sourceRegisterAddress base) (by simp [jump, JoltConstraints.bytecodeRs1Register])
+    (TraceWitness.sourceRegisterAddress base) (by simp [jump, JoltConstraints.bytecodeRs1Register, JoltISA.Instr.rs1Operand?])
   have rs1 : witness.Rs1Value cycle = (value.toNat : F) := read.trans baseAt
   have immediate : witness.Imm cycle = (imm.toNat : F) := by
     simpa [JoltConstraints.bytecodeImmediate, present, jump, JoltMetadata.immediate] using

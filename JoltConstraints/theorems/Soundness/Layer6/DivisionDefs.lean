@@ -23,7 +23,7 @@ For example, `rem.source a0 a1 zero 5` describes the REM source whose runtime
 advice will later be replaced independently of the placeholder. -/
 def DivisionKind.source (kind : DivisionKind) (rd rs1 rs2 : regidx)
     (q : BitVec 64) : SourceInstruction :=
-  .riscv (match kind with
+  .expanded (match kind with
     | .div => .DIV rd rs1 rs2 q
     | .divu => .DIVU rd rs1 rs2 q
     | .divw => .DIVW rd rs1 rs2 q

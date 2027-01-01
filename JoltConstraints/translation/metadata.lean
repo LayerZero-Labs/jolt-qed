@@ -1,4 +1,4 @@
-import JoltConstraints.translation.witness
+import JoltConstraints.translation.witness.witness
 import JoltConstraints.translation.program
 
 open LeanRV64D

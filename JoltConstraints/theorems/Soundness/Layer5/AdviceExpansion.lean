@@ -1,6 +1,7 @@
 import JoltConstraints.theorems.Soundness.Layer5.Program
 import JoltConstraints.theorems.Soundness.Layer5.NarrowAdvice
-import JoltConstraints.translation.expansions
+import JoltBytecode.JoltISA.Expansion
+import JoltBytecode.InstructionEquivalence.ProofSupport.NativeDispatch
 
 open LeanRV64D
 
@@ -129,25 +130,25 @@ private theorem advicelw_program (rd : regidx) :
 /-- AdviceLB expands to the load and two arithmetic rows, including when its
 destination is x0. The expansion is a sequence, not a discarded write. -/
 theorem advicelb_expansion (rd : regidx) :
-    SourceInstruction.expand (.jolt (.AdviceLB rd)) =
-      some (.sequence (narrowAdviceProgram rd 1 8).instrs) := by
-  change some (ExpandedSource.ofProgram (advicelbProgramAuto rd)) = _
+    SourceInstruction.expand (.expanded (.AdviceLB rd)) =
+      .expandedInstr (narrowAdviceProgram rd 1 8) := by
+  change JoltISA.JoltExecution.ofProgram (advicelbProgramAuto rd) = _
   rw [advicelb_program]
   rfl
 
 /-- AdviceLH's generated sequence reads two bytes and uses a 16-bit result. -/
 theorem advicelh_expansion (rd : regidx) :
-    SourceInstruction.expand (.jolt (.AdviceLH rd)) =
-      some (.sequence (narrowAdviceProgram rd 2 16).instrs) := by
-  change some (ExpandedSource.ofProgram (advicelhProgramAuto rd)) = _
+    SourceInstruction.expand (.expanded (.AdviceLH rd)) =
+      .expandedInstr (narrowAdviceProgram rd 2 16) := by
+  change JoltISA.JoltExecution.ofProgram (advicelhProgramAuto rd) = _
   rw [advicelh_program]
   rfl
 
 /-- AdviceLW's generated sequence reads four bytes and uses a 32-bit result. -/
 theorem advicelw_expansion (rd : regidx) :
-    SourceInstruction.expand (.jolt (.AdviceLW rd)) =
-      some (.sequence (narrowAdviceProgram rd 4 32).instrs) := by
-  change some (ExpandedSource.ofProgram (advicelwProgramAuto rd)) = _
+    SourceInstruction.expand (.expanded (.AdviceLW rd)) =
+      .expandedInstr (narrowAdviceProgram rd 4 32) := by
+  change JoltISA.JoltExecution.ofProgram (advicelwProgramAuto rd) = _
   rw [advicelw_program]
   rfl
 

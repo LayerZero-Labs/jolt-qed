@@ -134,7 +134,5 @@ def liftSail (m : SailM α) : JoltMonad α := fun js =>
   | .ok a ss' => .ok a { js with sail := ss' }
   | .error e ss' => .error e { js with sail := ss' }
 
--- TODO: Common has a copy of project and System project. I am not sure if System 
--- project should also be here?
 
 end

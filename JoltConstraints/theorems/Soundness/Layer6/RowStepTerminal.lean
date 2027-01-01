@@ -56,12 +56,13 @@ theorem append_jal_row
         (run.bytecode[next].address + BitVec.ofNat 64 (if run.bytecode[next].is_compressed then 2 else 4)) pre).sail
       (run.bytecode[next].address + imm) }
   have rs1 : witness.Rs1Value ⟨run.rows.size, bound⟩ = 0 := by
-    simpa only [rowIs, Option.bind_some, instruction, bytecodeRs1Register] using
+    simpa only [rowIs, Option.bind_some, instruction, bytecodeRs1Register,
+      JoltISA.Instr.rs1Operand?, Option.map_none] using
       rs1Value_of_selected_bytecode (two_pow_127_lt_char joltField) context equations
         ⟨run.rows.size, bound⟩ slot selected
   exact append_jump_row joltField witness context equations run first done state unfinished bound
     next pre indexIs entry registers destination (by rw [instruction]; rfl) (by rw [instruction]; rfl) post advice
-    executes registerNext (by simpa only [instruction, rs1Operand?] using rs1)
+    executes registerNext (by simpa only [instruction, JoltISA.Instr.rs1Operand?] using rs1)
     (by cases destination <;> rfl)
 
 /-- Append either explicit halt with its link write and recorded halt kind.
@@ -86,11 +87,13 @@ theorem append_halt_row
     (instruction : run.bytecode[next].instruction = haltRow kind destination src imm) :
     PlainRowExtension witness context run first done bound := by
   obtain ⟨atRow, slot, selected, _, rowIs⟩ := state.selectedRow unfinished bound next indexIs
-  have canonical : JoltRegisterEncoding.destinationIsCanonical destination = true ∧
-      JoltRegisterEncoding.sourceIsCanonical src = true := by
+  have canonical : JoltISA.RegisterEncoding.destinationIsCanonical destination = true ∧
+      JoltISA.RegisterEncoding.sourceIsCanonical src = true := by
     have rowCanonical := (bytecodeRow_rowOk context rowIs).canonical
     cases kind <;>
-      simpa only [instruction, haltRow, JoltRegisterEncoding.instructionIsCanonical,
+      simpa only [instruction, haltRow, JoltISA.RegisterEncoding.instructionIsCanonical,
+      JoltISA.Instr.destination?, JoltISA.Instr.rs1Operand?, JoltISA.Instr.rs2Operand?,
+      Option.all_some, Option.all_none, Bool.and_true, Bool.true_and,
         Bool.and_eq_true] using rowCanonical
   have srcLive := expansion_sources_live inst.program context.bytecode context.expands first
     state.starts done unfinished _ atRow src
@@ -121,7 +124,7 @@ theorem append_halt_row
     next pre indexIs entry registers destination
     (by cases kind <;> rw [instruction] <;> rfl)
     (by cases kind <;> rw [instruction] <;> rfl) _ advice executes registerNext
-    (by cases kind <;> simpa only [instruction, haltRow, rs1Operand?] using rs1)
+    (by cases kind <;> simpa only [instruction, haltRow, JoltISA.Instr.rs1Operand?] using rs1)
     (by cases destination <;> rfl)
 
 /-- Append a successful terminal HostIO row, preserving live registers and the
@@ -157,11 +160,13 @@ theorem append_host_row
         instruction, JoltMetadata.opcodeFlag] using! opFlag_of_selected_bytecode
           (two_pow_127_lt_char joltField) context equations .Store ⟨run.rows.size, bound⟩ slot selected
   have rs1 : witness.Rs1Value ⟨run.rows.size, bound⟩ = 0 := by
-    simpa only [rowIs, Option.bind_some, instruction, bytecodeRs1Register] using
+    simpa only [rowIs, Option.bind_some, instruction, bytecodeRs1Register,
+      JoltISA.Instr.rs1Operand?, Option.map_none] using
       rs1Value_of_selected_bytecode (two_pow_127_lt_char joltField) context equations
         ⟨run.rows.size, bound⟩ slot selected
   have rs2 : witness.Rs2Value ⟨run.rows.size, bound⟩ = 0 := by
-    simpa only [rowIs, Option.bind_some, instruction, bytecodeRs2Register] using
+    simpa only [rowIs, Option.bind_some, instruction, bytecodeRs2Register,
+      JoltISA.Instr.rs2Operand?, Option.map_none] using
       rs2Value_of_selected_bytecode (two_pow_127_lt_char joltField) context equations
         ⟨run.rows.size, bound⟩ slot selected
   let step : TraceRow run.bytecode := ⟨next, advice, pre, post⟩
@@ -184,8 +189,8 @@ theorem append_host_row
       cases written
   exact append_nonmemory_row joltField witness context equations run first done state
     unfinished bound step 0 indexIs entry registers executes zero
-    (by simpa only [step, instruction, rs1Operand?] using rs1)
-    (by simpa only [step, instruction, rs2Operand?] using rs2)
+    (by simpa only [step, instruction, JoltISA.Instr.rs1Operand?] using rs1)
+    (by simpa only [step, instruction, JoltISA.Instr.rs2Operand?] using rs2)
     (by simp only [step, instruction, TraceWitness.ramAccessAddress])
     (by exact congrArg (·.mem) sail) after
     (by rw [instruction]; rfl)

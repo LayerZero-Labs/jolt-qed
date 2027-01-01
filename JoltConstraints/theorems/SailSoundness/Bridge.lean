@@ -97,7 +97,7 @@ theorem rewriteNative_isNone (X : Instr) (plain : X.adviceValue?.isNone = true) 
   split <;> (try split) <;> (try split) <;> first | rfl | exact plain
 
 theorem native_run {X Y : Instr} {Q Q' : SailJoltState}
-    (runs : RowsRun (ExpandedSource.ofNative X).instrs Q Q') (same : X.rewriteNative = Y)
+    (runs : RowsRun (JoltISA.JoltExecution.ofNative X).instrs Q Q') (same : X.rewriteNative = Y)
     (plain : X.adviceValue?.isNone = true) : execInstr Y Q = .ok RETIRE_SUCCESS Q' := by
   subst same
   obtain ⟨advice, middle, ran, rest⟩ := runs
@@ -107,9 +107,9 @@ theorem native_run {X Y : Instr} {Q Q' : SailJoltState}
     (Option.isNone_iff_eq_none.mp (rewriteNative_isNone X plain))] at ran
 
 theorem pure_rows {rd : regidx} {p : Program} {Q Q' : SailJoltState}
-    (runs : RowsRun (ExpandedSource.ofPureProgram rd p).instrs Q Q')
+    (runs : RowsRun (JoltISA.JoltExecution.ofPureProgram rd p).instrs Q Q')
     (zero : isX0 rd = true → p.instrs = [Instr.canonicalNoOp]) : RowsRun p.instrs Q Q' := by
-  unfold ExpandedSource.ofPureProgram at runs
+  unfold JoltISA.JoltExecution.ofPureProgram at runs
   split at runs
   · rename_i isZero
     rw [zero isZero]
@@ -117,12 +117,12 @@ theorem pure_rows {rd : regidx} {p : Program} {Q Q' : SailJoltState}
   · exact runs
 
 theorem program_run {p : Program} {Q Q' : SailJoltState}
-    (runs : RowsRun (ExpandedSource.ofProgram p).instrs Q Q') (plain : noAdvice p = true) :
+    (runs : RowsRun (JoltISA.JoltExecution.ofProgram p).instrs Q Q') (plain : noAdvice p = true) :
     execProgram p Q = .ok RETIRE_SUCCESS Q' :=
   execProgram_of_rows p plain runs
 
 theorem pure_run {rd : regidx} {p : Program} {Q Q' : SailJoltState}
-    (runs : RowsRun (ExpandedSource.ofPureProgram rd p).instrs Q Q')
+    (runs : RowsRun (JoltISA.JoltExecution.ofPureProgram rd p).instrs Q Q')
     (zero : isX0 rd = true → p.instrs = [Instr.canonicalNoOp]) (plain : noAdvice p = true) :
     execProgram p Q = .ok RETIRE_SUCCESS Q' :=
   execProgram_of_rows p plain (pure_rows runs zero)
@@ -144,7 +144,7 @@ structure AdviceShape (rd : regidx) (prog : BitVec 64 → Program) (q : BitVec 6
 
 theorem advice_result {prog : BitVec 64 → Program} {rd : regidx} {q honest : BitVec 64}
     {Q Q' : SailJoltState} {R : EStateM.Result (Error exception) SailState ExecutionResult}
-    (runs : RowsRun (ExpandedSource.ofPureProgram rd (prog q)).instrs Q Q')
+    (runs : RowsRun (JoltISA.JoltExecution.ofPureProgram rd (prog q)).instrs Q Q')
     (shape : AdviceShape rd prog q)
     (complete : System.systemProjectResult ((execProgram (prog honest)).run Q) = R)
     (nonzero : ∀ a, rd ≠ regidx.Regidx 0 → execProgram (prog a) Q = .ok RETIRE_SUCCESS Q' →
@@ -161,7 +161,7 @@ theorem advice_result {prog : BitVec 64 → Program} {rd : regidx} {q honest : B
 
 theorem div_style {prog : BitVec 64 → Program} {rd : regidx} {q honest : BitVec 64}
     {Q Q' : SailJoltState} {R : EStateM.Result (Error exception) SailState ExecutionResult}
-    (runs : RowsRun (ExpandedSource.ofPureProgram rd (prog q)).instrs Q Q')
+    (runs : RowsRun (JoltISA.JoltExecution.ofPureProgram rd (prog q)).instrs Q Q')
     (shape : AdviceShape rd prog q)
     (stmt : ∀ b, (b = honest → System.systemProjectResult ((execProgram (prog b)).run Q) = R) ∧
       (rd ≠ regidx.Regidx 0 → ∀ Q', (execProgram (prog b)).run Q = .ok RETIRE_SUCCESS Q' →
@@ -173,7 +173,7 @@ theorem div_style {prog : BitVec 64 → Program} {rd : regidx} {q honest : BitVe
 
 theorem rem_style {prog : BitVec 64 → Program} {rd : regidx} {q honest v : BitVec 64}
     {Q Q' : SailJoltState} {R : EStateM.Result (Error exception) SailState ExecutionResult}
-    (runs : RowsRun (ExpandedSource.ofPureProgram rd (prog q)).instrs Q Q')
+    (runs : RowsRun (JoltISA.JoltExecution.ofPureProgram rd (prog q)).instrs Q Q')
     (shape : AdviceShape rd prog q)
     (stmt : ∀ b, (b = honest → System.systemProjectResult ((execProgram (prog b)).run Q) = R) ∧
       (rd ≠ regidx.Regidx 0 → ∀ Q', (execProgram (prog b)).run Q = .ok RETIRE_SUCCESS Q' →
@@ -239,11 +239,12 @@ macro "advice_shape" : tactic => `(tactic| (
 
 theorem rows_execute (i : RiscvInstruction) (ast : instruction) (hm : i.SailMatches ast)
     (notEcall : i ≠ .ECALL) (notEbreak : i ≠ .EBREAK)
-    (expanded : ExpandedSource) (expands : (SourceInstruction.riscv i).expand = some expanded)
+    (expanded : JoltISA.JoltExecution) (expands : (SourceInstruction.riscv i).expand = expanded)
     (Q Q' : SailJoltState) (linked : System.systemProject Q = Q.sail)
     (h : i.equivAssumptions Q) (runs : RowsRun expanded.instrs Q Q') :
     execute ast (System.systemProject Q) = .ok RETIRE_SUCCESS (System.systemProject Q') := by
-  cases i <;> simp only [SourceInstruction.expand, Option.some.injEq] at expands <;> subst expands
+  cases i <;> simp only [SourceInstruction.expand, SourceInstruction.riscv,
+    JoltISA.Native.toInstr, JoltISA.Expanded.expand] at expands <;> subst expands
   all_goals try (simp only [RiscvInstruction.SailMatches] at hm; subst hm)
   case ECALL => exact absurd rfl notEcall
   case EBREAK => exact absurd rfl notEbreak

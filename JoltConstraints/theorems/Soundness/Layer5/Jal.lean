@@ -133,7 +133,7 @@ theorem jal_step
   dsimp only
   have encoded := jump_write_value charAbove2pow128Minus2pow64 context equations selected rowIs
     (by rw [instruction]; rfl) noWrap
-  have canonical := instruction_destination_canonical _ _
+  have canonical := JoltConstraints.RegisterEncoding.instruction_destination_canonical _ _
     (bytecodeRow_rowOk context rowIs).canonical (by rw [instruction]; rfl)
   have written := writeDst_afterWriteDst dst canonical
     (row.address + BitVec.ofNat 64 (if row.is_compressed then 2 else 4)) pre

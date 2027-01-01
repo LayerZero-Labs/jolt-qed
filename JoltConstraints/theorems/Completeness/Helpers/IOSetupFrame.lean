@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.DeviceFrame
 import JoltConstraints.translation.honest_trace
-import JoltConstraints.translation.witness_helpers.ram_state
+import JoltConstraints.translation.witness.helpers.ram_state
 
 open LeanRV64D
 

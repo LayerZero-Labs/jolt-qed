@@ -2,7 +2,7 @@
 Syntactic facts about the rows each expansion emits. `trace_interface.lean` turns
 them into `ExpansionRowsValid`.
 -/
-import JoltConstraints.translation.register_encoding
+import JoltBytecode.JoltISA.RegisterEncoding
 import JoltConstraints.translation.metadata
 import JoltConstraints.theorems.expansion_temp_liveness
 import JoltBytecode.InstructionEquivalence.Instructions.System.CsrPrograms
@@ -32,7 +32,7 @@ def x0Ok (instruction : JoltISA.Instr) : Bool :=
 def sequenceRowOk (instruction : JoltISA.Instr) : Bool :=
   x0Ok instruction &&
   !JoltMetadata.instructionFlag instruction .Branch &&
-  JoltRegisterEncoding.instructionIsCanonical instruction &&
+  JoltISA.RegisterEncoding.instructionIsCanonical instruction &&
   (match instruction with
    | .VirtualHostIO .. => false
    | _ => true)
@@ -421,7 +421,7 @@ macro "pure_rows_ok " program:ident notX0:ident : tactic => `(tactic| (
     rfl))
 
 -- Pure source-only programs: with rd = x0 Rust emits the native no-op instead
--- (ExpandedSource.ofPureProgram), so only rd ≠ x0 matters.
+-- (JoltISA.JoltExecution.ofPureProgram), so only rd ≠ x0 matters.
 
 theorem slli_ok (rd rs1 : regidx) (shamt : BitVec 6) (notX0 : JoltISA.isX0 rd = false) :
     sequenceOk (JoltISA.slliProgramAuto rd rs1 shamt).instrs = true := by
@@ -919,7 +919,7 @@ absence of a narrow advice load, and a load that range-checks its own value
 (`loadWindowsOk`). For example, native JALR x0, 0(x2) passes after the
 destination rewrite, while a lone one-byte advice load fails. -/
 def nativeRowOk (instruction : JoltISA.Instr) : Bool :=
-  (x0Ok instruction && JoltRegisterEncoding.instructionIsCanonical instruction &&
+  (x0Ok instruction && JoltISA.RegisterEncoding.instructionIsCanonical instruction &&
     immShiftOk instruction && !isRegisterShift instruction &&
     ExpansionTempLiveness.tempsReadAfterWrite [instruction] &&
     nativeJalrBaseOk instruction && advicePairsOk [instruction]) &&
@@ -933,7 +933,7 @@ theorem nativeRowOk_x0Ok (instruction : JoltISA.Instr)
 
 /-- Native operands use canonical register storage; for example, x2 is architectural. -/
 theorem nativeRowOk_canonical (instruction : JoltISA.Instr)
-    (ok : nativeRowOk instruction = true) : JoltRegisterEncoding.instructionIsCanonical instruction = true := by
+    (ok : nativeRowOk instruction = true) : JoltISA.RegisterEncoding.instructionIsCanonical instruction = true := by
   simp only [nativeRowOk, Bool.and_eq_true] at ok
   exact ok.1.1.1.1.1.1.2
 
@@ -974,14 +974,15 @@ theorem nativeRowOk_loadWindowsOk (instruction : JoltISA.Instr)
   exact ok.2
 
 -- What `trace_interface.lean` needs from one source instruction's expansion.
-def ExpandedOk : ExpandedSource → Prop
-  | .native instruction => nativeRowOk instruction = true ∧ BranchOffsetOk instruction
-  | .sequence instructions => sequenceOk instructions = true
+def ExpandedOk : JoltISA.JoltExecution → Prop
+  | .nativeInstr instruction => nativeRowOk instruction = true ∧ BranchOffsetOk instruction
+  | .expandedInstr program => sequenceOk program.instrs = true
 
 -- Unfold Rust's rd = x0 rewrite on one native instruction, split on rd = x0, and
 -- evaluate the checks.
 macro "native_ok" : tactic => `(tactic| (
-  simp only [ExpandedOk, ExpandedSource.ofNative, JoltISA.Instr.rewriteNative,
+  simp only [SourceInstruction.expand, JoltISA.Native.toInstr,
+    ExpandedOk, JoltISA.JoltExecution.ofNative, JoltISA.Instr.rewriteNative,
     JoltISA.Instr.destination?, JoltISA.sideEffectingDst, JoltISA.sideEffectingRdZeroDst]
   repeat' split
   all_goals
@@ -1150,130 +1151,130 @@ theorem ofProgram_ok (program : JoltISA.Program) (rows : sequenceOk program.inst
 theorem ofPureProgram_ok (rd : regidx) (program : JoltISA.Program)
     (rows : JoltISA.isX0 rd = false → sequenceOk program.instrs = true) :
     ExpandedOk (.ofPureProgram rd program) := by
-  unfold ExpandedSource.ofPureProgram
+  unfold JoltISA.JoltExecution.ofPureProgram
   split
   · exact ⟨rfl, trivial⟩
   · next notX0 => exact rows (by simpa using notX0)
 
 -- Every source instruction's expansion satisfies `ExpandedOk`. One arm per case of
 -- `SourceInstruction.expand`, each citing the small lemma for its program or native.
-theorem expand_ok : ∀ (source : SourceInstruction) (expanded : ExpandedSource),
-    source.expand = some expanded → ExpandedOk expanded
-  | .riscv (.LUI rd imm), _, h => by cases h; exact lui_native_ok ..
-  | .riscv (.AUIPC rd imm), _, h => by cases h; exact auipc_native_ok ..
-  | .riscv (.JAL rd imm), _, h => by cases h; exact jal_native_ok ..
-  | .riscv (.JALR rd rs1 imm), _, h => by cases h; exact jalr_native_ok ..
-  | .riscv (.BEQ rs1 rs2 imm), _, h => by cases h; exact beq_native_ok ..
-  | .riscv (.BNE rs1 rs2 imm), _, h => by cases h; exact bne_native_ok ..
-  | .riscv (.BLT rs1 rs2 imm), _, h => by cases h; exact blt_native_ok ..
-  | .riscv (.BGE rs1 rs2 imm), _, h => by cases h; exact bge_native_ok ..
-  | .riscv (.BLTU rs1 rs2 imm), _, h => by cases h; exact bltu_native_ok ..
-  | .riscv (.BGEU rs1 rs2 imm), _, h => by cases h; exact bgeu_native_ok ..
-  | .riscv (.LB rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lb_ok ..)
-  | .riscv (.LH rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lh_ok ..)
-  | .riscv (.LW rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lw_ok ..)
-  | .riscv (.LBU rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lbu_ok ..)
-  | .riscv (.LHU rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lhu_ok ..)
-  | .riscv (.SB rs2 rs1 imm), _, h => by cases h; exact ofProgram_ok _ (sb_ok ..)
-  | .riscv (.SH rs2 rs1 imm), _, h => by cases h; exact ofProgram_ok _ (sh_ok ..)
-  | .riscv (.SW rs2 rs1 imm), _, h => by cases h; exact ofProgram_ok _ (sw_ok ..)
-  | .riscv (.ADDI rd rs1 imm), _, h => by cases h; exact addi_native_ok ..
-  | .riscv (.SLTI rd rs1 imm), _, h => by cases h; exact slti_native_ok ..
-  | .riscv (.SLTIU rd rs1 imm), _, h => by cases h; exact sltiu_native_ok ..
-  | .riscv (.XORI rd rs1 imm), _, h => by cases h; exact xori_native_ok ..
-  | .riscv (.ORI rd rs1 imm), _, h => by cases h; exact ori_native_ok ..
-  | .riscv (.ANDI rd rs1 imm), _, h => by cases h; exact andi_native_ok ..
-  | .riscv (.SLLI rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => slli_ok (notX0 := notX0) ..)
-  | .riscv (.SRLI rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srli_ok (notX0 := notX0) ..)
-  | .riscv (.SRAI rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srai_ok (notX0 := notX0) ..)
-  | .riscv (.ADD rd rs1 rs2), _, h => by cases h; exact add_native_ok ..
-  | .riscv (.SUB rd rs1 rs2), _, h => by cases h; exact sub_native_ok ..
-  | .riscv (.SLL rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sll_ok (notX0 := notX0) ..)
-  | .riscv (.SLT rd rs1 rs2), _, h => by cases h; exact slt_native_ok ..
-  | .riscv (.SLTU rd rs1 rs2), _, h => by cases h; exact sltu_native_ok ..
-  | .riscv (.XOR rd rs1 rs2), _, h => by cases h; exact xor_native_ok ..
-  | .riscv (.SRL rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srl_ok (notX0 := notX0) ..)
-  | .riscv (.SRA rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sra_ok (notX0 := notX0) ..)
-  | .riscv (.OR rd rs1 rs2), _, h => by cases h; exact or_native_ok ..
-  | .riscv (.AND rd rs1 rs2), _, h => by cases h; exact and_native_ok ..
-  | .riscv (.ANDN rd rs1 rs2), _, h => by cases h; exact andn_native_ok ..
-  | .riscv (.FENCE), _, h => by cases h; exact fence_native_ok ..
-  | .riscv (.ECALL), _, h => by cases h; exact ofProgram_ok _ (ecall_ok ..)
-  | .riscv (.EBREAK), _, h => by cases h; exact ofProgram_ok _ (ebreak_ok ..)
-  | .riscv (.LWU rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lwu_ok ..)
-  | .riscv (.LD rd rs1 imm), _, h => by cases h; exact ld_native_ok ..
-  | .riscv (.SD rs2 rs1 imm), _, h => by cases h; exact sd_native_ok ..
-  | .riscv (.ADDIW rd rs1 imm), _, h => by cases h; exact addiw_native_ok ..
-  | .riscv (.SLLIW rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => slliw_ok (notX0 := notX0) ..)
-  | .riscv (.SRLIW rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srliw_ok (notX0 := notX0) ..)
-  | .riscv (.SRAIW rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sraiw_ok (notX0 := notX0) ..)
-  | .riscv (.ADDW rd rs1 rs2), _, h => by cases h; exact addw_native_ok ..
-  | .riscv (.SUBW rd rs1 rs2), _, h => by cases h; exact subw_native_ok ..
-  | .riscv (.SLLW rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sllw_ok (notX0 := notX0) ..)
-  | .riscv (.SRLW rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srlw_ok (notX0 := notX0) ..)
-  | .riscv (.SRAW rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sraw_ok (notX0 := notX0) ..)
-  | .riscv (.MUL rd rs1 rs2), _, h => by cases h; exact mul_native_ok ..
-  | .riscv (.MULH rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => mulh_ok (notX0 := notX0) ..)
-  | .riscv (.MULHU rd rs1 rs2), _, h => by cases h; exact mulhu_native_ok ..
-  | .riscv (.MULHSU rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => mulhsu_ok (notX0 := notX0) ..)
-  | .riscv (.DIV rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => div_ok (notX0 := notX0) ..)
-  | .riscv (.DIVU rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => divu_ok (notX0 := notX0) ..)
-  | .riscv (.REM rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => rem_ok (notX0 := notX0) ..)
-  | .riscv (.REMU rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => remu_ok (notX0 := notX0) ..)
-  | .riscv (.MULW rd rs1 rs2), _, h => by cases h; exact mulw_native_ok ..
-  | .riscv (.DIVW rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => divw_ok (notX0 := notX0) ..)
-  | .riscv (.DIVUW rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => divuw_ok (notX0 := notX0) ..)
-  | .riscv (.REMW rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => remw_ok (notX0 := notX0) ..)
-  | .riscv (.REMUW rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => remuw_ok (notX0 := notX0) ..)
-  | .riscv (.LR_W rd rs1 _ _), _, h => by cases h; exact ofProgram_ok _ (lrw_ok ..)
-  | .riscv (.SC_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (scw_ok ..)
-  | .riscv (.AMOSWAP_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoswapw_ok ..)
-  | .riscv (.AMOADD_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoaddw_ok ..)
-  | .riscv (.AMOXOR_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoxorw_ok ..)
-  | .riscv (.AMOAND_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoandw_ok ..)
-  | .riscv (.AMOOR_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoorw_ok ..)
-  | .riscv (.AMOMIN_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amominw_ok ..)
-  | .riscv (.AMOMAX_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomaxw_ok ..)
-  | .riscv (.AMOMINU_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amominuw_ok ..)
-  | .riscv (.AMOMAXU_W rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomaxuw_ok ..)
-  | .riscv (.LR_D rd rs1 _ _), _, h => by cases h; exact ofProgram_ok _ (lrd_ok ..)
-  | .riscv (.SC_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (scd_ok ..)
-  | .riscv (.AMOSWAP_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoswapd_ok ..)
-  | .riscv (.AMOADD_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoaddd_ok ..)
-  | .riscv (.AMOXOR_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoxord_ok ..)
-  | .riscv (.AMOAND_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoandd_ok ..)
-  | .riscv (.AMOOR_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoord_ok ..)
-  | .riscv (.AMOMIN_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomind_ok ..)
-  | .riscv (.AMOMAX_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomaxd_ok ..)
-  | .riscv (.AMOMINU_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amominud_ok ..)
-  | .riscv (.AMOMAXU_D rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomaxud_ok ..)
-  | .riscv (.CSRRW rd csr rs1), _, h => by cases h; exact ofProgram_ok _ (csrrw_ok ..)
-  | .riscv (.CSRRS rd csr rs1), _, h => by cases h; exact ofProgram_ok _ (csrrs_ok ..)
-  | .riscv (.CSRRC rd csr rs1), _, h => by cases h; exact ofProgram_ok _ (csrrc_ok ..)
-  | .riscv (.CSRRWI rd csr uimm), _, h => by cases h; exact ofProgram_ok _ (csrrwi_ok ..)
-  | .riscv (.CSRRSI rd csr uimm), _, h => by cases h; exact ofProgram_ok _ (csrrsi_ok ..)
-  | .riscv (.CSRRCI rd csr uimm), _, h => by cases h; exact ofProgram_ok _ (csrrci_ok ..)
-  | .riscv (.MRET), _, h => by cases h; exact ofProgram_ok _ (mret_ok ..)
-  | .jolt (.AdviceLB rd), _, h => by cases h; exact ofProgram_ok _ (advicelb_ok ..)
-  | .jolt (.AdviceLH rd), _, h => by cases h; exact ofProgram_ok _ (advicelh_ok ..)
-  | .jolt (.AdviceLW rd), _, h => by cases h; exact ofProgram_ok _ (advicelw_ok ..)
-  | .jolt (.AdviceLD rd), _, h => by cases h; exact ofProgram_ok _ (adviceld_ok ..)
-  | .jolt (.VirtualRev8W rd rs1), _, h => by cases h; exact virtualRev8W_native_ok ..
-  | .jolt (.VirtualAssertEQ rs1 rs2 imm), _, h => by cases h; exact virtualAssertEQ_native_ok ..
-  | .jolt .VirtualHostIO, _, h => by cases h; exact virtualHostIO_native_ok
-  | .jolt .JoltSuccess, _, h => by cases h; native_ok
+theorem expand_ok : ∀ (source : SourceInstruction) (expanded : JoltISA.JoltExecution),
+    source.expand = expanded → ExpandedOk expanded
+  | .native (.LUI rd imm), _, h => by cases h; exact lui_native_ok ..
+  | .native (.AUIPC rd imm), _, h => by cases h; exact auipc_native_ok ..
+  | .native (.JAL rd imm), _, h => by cases h; exact jal_native_ok ..
+  | .native (.JALR rd rs1 imm), _, h => by cases h; exact jalr_native_ok ..
+  | .native (.BEQ rs1 rs2 imm), _, h => by cases h; exact beq_native_ok ..
+  | .native (.BNE rs1 rs2 imm), _, h => by cases h; exact bne_native_ok ..
+  | .native (.BLT rs1 rs2 imm), _, h => by cases h; exact blt_native_ok ..
+  | .native (.BGE rs1 rs2 imm), _, h => by cases h; exact bge_native_ok ..
+  | .native (.BLTU rs1 rs2 imm), _, h => by cases h; exact bltu_native_ok ..
+  | .native (.BGEU rs1 rs2 imm), _, h => by cases h; exact bgeu_native_ok ..
+  | .expanded (.LB rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lb_ok ..)
+  | .expanded (.LH rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lh_ok ..)
+  | .expanded (.LW rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lw_ok ..)
+  | .expanded (.LBU rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lbu_ok ..)
+  | .expanded (.LHU rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lhu_ok ..)
+  | .expanded (.SB rs2 rs1 imm), _, h => by cases h; exact ofProgram_ok _ (sb_ok ..)
+  | .expanded (.SH rs2 rs1 imm), _, h => by cases h; exact ofProgram_ok _ (sh_ok ..)
+  | .expanded (.SW rs2 rs1 imm), _, h => by cases h; exact ofProgram_ok _ (sw_ok ..)
+  | .native (.ADDI rd rs1 imm), _, h => by cases h; exact addi_native_ok ..
+  | .native (.SLTI rd rs1 imm), _, h => by cases h; exact slti_native_ok ..
+  | .native (.SLTIU rd rs1 imm), _, h => by cases h; exact sltiu_native_ok ..
+  | .native (.XORI rd rs1 imm), _, h => by cases h; exact xori_native_ok ..
+  | .native (.ORI rd rs1 imm), _, h => by cases h; exact ori_native_ok ..
+  | .native (.ANDI rd rs1 imm), _, h => by cases h; exact andi_native_ok ..
+  | .expanded (.SLLI rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => slli_ok (notX0 := notX0) ..)
+  | .expanded (.SRLI rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srli_ok (notX0 := notX0) ..)
+  | .expanded (.SRAI rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srai_ok (notX0 := notX0) ..)
+  | .native (.ADD rd rs1 rs2), _, h => by cases h; exact add_native_ok ..
+  | .native (.SUB rd rs1 rs2), _, h => by cases h; exact sub_native_ok ..
+  | .expanded (.SLL rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sll_ok (notX0 := notX0) ..)
+  | .native (.SLT rd rs1 rs2), _, h => by cases h; exact slt_native_ok ..
+  | .native (.SLTU rd rs1 rs2), _, h => by cases h; exact sltu_native_ok ..
+  | .native (.XOR rd rs1 rs2), _, h => by cases h; exact xor_native_ok ..
+  | .expanded (.SRL rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srl_ok (notX0 := notX0) ..)
+  | .expanded (.SRA rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sra_ok (notX0 := notX0) ..)
+  | .native (.OR rd rs1 rs2), _, h => by cases h; exact or_native_ok ..
+  | .native (.AND rd rs1 rs2), _, h => by cases h; exact and_native_ok ..
+  | .native (.ANDN rd rs1 rs2), _, h => by cases h; exact andn_native_ok ..
+  | .native (.FENCE), _, h => by cases h; exact fence_native_ok ..
+  | .expanded (.ECALL), _, h => by cases h; exact ofProgram_ok _ (ecall_ok ..)
+  | .expanded (.EBREAK), _, h => by cases h; exact ofProgram_ok _ (ebreak_ok ..)
+  | .expanded (.LWU rd rs1 imm), _, h => by cases h; exact ofProgram_ok _ (lwu_ok ..)
+  | .native (.LD rd rs1 imm), _, h => by cases h; exact ld_native_ok ..
+  | .native (.SD rs2 rs1 imm), _, h => by cases h; exact sd_native_ok ..
+  | .native (.ADDIW rd rs1 imm), _, h => by cases h; exact addiw_native_ok ..
+  | .expanded (.SLLIW rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => slliw_ok (notX0 := notX0) ..)
+  | .expanded (.SRLIW rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srliw_ok (notX0 := notX0) ..)
+  | .expanded (.SRAIW rd rs1 shamt), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sraiw_ok (notX0 := notX0) ..)
+  | .native (.ADDW rd rs1 rs2), _, h => by cases h; exact addw_native_ok ..
+  | .native (.SUBW rd rs1 rs2), _, h => by cases h; exact subw_native_ok ..
+  | .expanded (.SLLW rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sllw_ok (notX0 := notX0) ..)
+  | .expanded (.SRLW rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => srlw_ok (notX0 := notX0) ..)
+  | .expanded (.SRAW rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => sraw_ok (notX0 := notX0) ..)
+  | .native (.MUL rd rs1 rs2), _, h => by cases h; exact mul_native_ok ..
+  | .expanded (.MULH rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => mulh_ok (notX0 := notX0) ..)
+  | .native (.MULHU rd rs1 rs2), _, h => by cases h; exact mulhu_native_ok ..
+  | .expanded (.MULHSU rd rs1 rs2), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => mulhsu_ok (notX0 := notX0) ..)
+  | .expanded (.DIV rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => div_ok (notX0 := notX0) ..)
+  | .expanded (.DIVU rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => divu_ok (notX0 := notX0) ..)
+  | .expanded (.REM rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => rem_ok (notX0 := notX0) ..)
+  | .expanded (.REMU rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => remu_ok (notX0 := notX0) ..)
+  | .native (.MULW rd rs1 rs2), _, h => by cases h; exact mulw_native_ok ..
+  | .expanded (.DIVW rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => divw_ok (notX0 := notX0) ..)
+  | .expanded (.DIVUW rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => divuw_ok (notX0 := notX0) ..)
+  | .expanded (.REMW rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => remw_ok (notX0 := notX0) ..)
+  | .expanded (.REMUW rd rs1 rs2 q), _, h => by cases h; exact ofPureProgram_ok _ _ (fun notX0 => remuw_ok (notX0 := notX0) ..)
+  | .expanded (.LRW rd rs1 _ _), _, h => by cases h; exact ofProgram_ok _ (lrw_ok ..)
+  | .expanded (.SCW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (scw_ok ..)
+  | .expanded (.AMOSWAPW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoswapw_ok ..)
+  | .expanded (.AMOADDW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoaddw_ok ..)
+  | .expanded (.AMOXORW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoxorw_ok ..)
+  | .expanded (.AMOANDW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoandw_ok ..)
+  | .expanded (.AMOORW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoorw_ok ..)
+  | .expanded (.AMOMINW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amominw_ok ..)
+  | .expanded (.AMOMAXW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomaxw_ok ..)
+  | .expanded (.AMOMINUW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amominuw_ok ..)
+  | .expanded (.AMOMAXUW rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomaxuw_ok ..)
+  | .expanded (.LRD rd rs1 _ _), _, h => by cases h; exact ofProgram_ok _ (lrd_ok ..)
+  | .expanded (.SCD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (scd_ok ..)
+  | .expanded (.AMOSWAPD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoswapd_ok ..)
+  | .expanded (.AMOADDD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoaddd_ok ..)
+  | .expanded (.AMOXORD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoxord_ok ..)
+  | .expanded (.AMOANDD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoandd_ok ..)
+  | .expanded (.AMOORD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amoord_ok ..)
+  | .expanded (.AMOMIND rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomind_ok ..)
+  | .expanded (.AMOMAXD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomaxd_ok ..)
+  | .expanded (.AMOMINUD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amominud_ok ..)
+  | .expanded (.AMOMAXUD rd rs1 rs2 _ _), _, h => by cases h; exact ofProgram_ok _ (amomaxud_ok ..)
+  | .expanded (.CSRRW rd csr rs1), _, h => by cases h; exact ofProgram_ok _ (csrrw_ok ..)
+  | .expanded (.CSRRS rd csr rs1), _, h => by cases h; exact ofProgram_ok _ (csrrs_ok ..)
+  | .expanded (.CSRRC rd csr rs1), _, h => by cases h; exact ofProgram_ok _ (csrrc_ok ..)
+  | .expanded (.CSRRWI rd csr uimm), _, h => by cases h; exact ofProgram_ok _ (csrrwi_ok ..)
+  | .expanded (.CSRRSI rd csr uimm), _, h => by cases h; exact ofProgram_ok _ (csrrsi_ok ..)
+  | .expanded (.CSRRCI rd csr uimm), _, h => by cases h; exact ofProgram_ok _ (csrrci_ok ..)
+  | .expanded (.MRET), _, h => by cases h; exact ofProgram_ok _ (mret_ok ..)
+  | .expanded (.AdviceLB rd), _, h => by cases h; exact ofProgram_ok _ (advicelb_ok ..)
+  | .expanded (.AdviceLH rd), _, h => by cases h; exact ofProgram_ok _ (advicelh_ok ..)
+  | .expanded (.AdviceLW rd), _, h => by cases h; exact ofProgram_ok _ (advicelw_ok ..)
+  | .expanded (.AdviceLD rd), _, h => by cases h; exact ofProgram_ok _ (adviceld_ok ..)
+  | .native (.VirtualRev8W rd rs1), _, h => by cases h; exact virtualRev8W_native_ok ..
+  | .native (.VirtualAssertEQ rs1 rs2 imm), _, h => by cases h; exact virtualAssertEQ_native_ok ..
+  | .native .VirtualHostIO, _, h => by cases h; exact virtualHostIO_native_ok
+  | .native .JoltSuccess, _, h => by cases h; native_ok
 
 /-- The first read of each instruction temporary in a source expansion follows
 a write within that same expansion. Reserved virtual registers are excluded. -/
-theorem expand_temps_ok (source : SourceInstruction) (expanded : ExpandedSource)
-    (h : source.expand = some expanded) :
+theorem expand_temps_ok (source : SourceInstruction) (expanded : JoltISA.JoltExecution)
+    (h : source.expand = expanded) :
     ExpansionTempLiveness.ExpandedTempsOk expanded := by
   have ok := expand_ok source expanded h
   cases expanded with
-  | native row =>
+  | nativeInstr row =>
     exact nativeRowOk_tempsReadAfterWrite row ok.1
-  | sequence rows =>
-    exact sequenceOk_tempsReadAfterWrite rows ok
+  | expandedInstr program =>
+    exact sequenceOk_tempsReadAfterWrite program.instrs ok
 
 /-- The Store circuit flag is the instruction's Store opcode flag: stamping
 metadata does not affect it. For example, a stamped SD retains Store = true.
@@ -1291,12 +1292,12 @@ jolt/crates/jolt-program/src/expand/materialize.rs:75-105 at ff6fc6568. -/
 theorem expand_instruction_checks (source : SourceInstructionRow SourceInstruction)
     (rows : List JoltInstructionRow) (expanded : expand_instruction source = some rows) :
     match source.instruction.expand with
-    | none => False
-    | some (.native instruction) =>
+    | .nativeInstr instruction =>
         rows.map (·.instruction) = [instruction] ∧
         nativeRowOk instruction = true ∧
         nativeJalrBaseOk instruction = true ∧ advicePairsOk [instruction] = true
-    | some (.sequence instructions) =>
+    | .expandedInstr program =>
+        let instructions := program.instrs
         rows.map (·.instruction) = instructions ∧
         sequenceOk instructions = true ∧
         jumpEndNoStore instructions = true ∧
@@ -1305,31 +1306,30 @@ theorem expand_instruction_checks (source : SourceInstructionRow SourceInstructi
         advicePairsOk instructions = true := by
   unfold expand_instruction at expanded
   cases sourceExpansion : source.instruction.expand with
-  | none => simp only [sourceExpansion] at expanded; cases expanded
-  | some result =>
-      have ok := expand_ok source.instruction result sourceExpansion
-      cases result with
-      | native instruction =>
-          simp only [sourceExpansion, Option.some.injEq] at expanded ⊢
-          subst rows
-          exact ⟨rfl, ok.1, nativeRowOk_nativeJalrBaseOk instruction ok.1,
-            nativeRowOk_advicePairsOk instruction ok.1⟩
-      | sequence instructions =>
-          simp only [sourceExpansion] at expanded ⊢
-          split at expanded
-          · cases expanded
-          · cases expanded
-            have instructionList :
-                (stamp_sequence source.address source.is_compressed instructions).map
-                  (·.instruction) = instructions := by
-              apply List.ext_getElem
-              · simp only [stamp_sequence, List.length_map, List.length_zipIdx]
-              · intro i leftBound rightBound
-                simp only [stamp_sequence, List.getElem_map, List.getElem_zipIdx]
-            exact ⟨instructionList, ok, sequenceOk_jumpEndNoStore instructions ok,
-              sequenceOk_sequenceJalrsVirtual instructions ok,
-              sequenceOk_virtualJalrBaseUnwritten instructions ok,
-              sequenceOk_advicePairsOk instructions ok⟩
+  | nativeInstr instruction =>
+      have ok := expand_ok source.instruction _ sourceExpansion
+      simp only [sourceExpansion, Option.some.injEq] at expanded ⊢
+      subst rows
+      exact ⟨rfl, ok.1, nativeRowOk_nativeJalrBaseOk instruction ok.1,
+        nativeRowOk_advicePairsOk instruction ok.1⟩
+  | expandedInstr program =>
+      have ok := expand_ok source.instruction _ sourceExpansion
+      let instructions := program.instrs
+      simp only [sourceExpansion] at expanded ⊢
+      split at expanded
+      · cases expanded
+      · cases expanded
+        have instructionList :
+            (stamp_sequence source.address source.is_compressed instructions).map
+              (·.instruction) = instructions := by
+          apply List.ext_getElem
+          · simp only [stamp_sequence, List.length_map, List.length_zipIdx]
+          · intro index leftBound rightBound
+            simp only [stamp_sequence, List.getElem_map, List.getElem_zipIdx]
+        exact ⟨instructionList, ok, sequenceOk_jumpEndNoStore instructions ok,
+          sequenceOk_sequenceJalrsVirtual instructions ok,
+          sequenceOk_virtualJalrBaseUnwritten instructions ok,
+          sequenceOk_advicePairsOk instructions ok⟩
 
 /-- Transfer a property of instruction lists from the native and sequence checks
 into the instructions of materialized rows.
@@ -1343,16 +1343,13 @@ theorem expand_instruction_property (property : List JoltISA.Instr → Prop)
     property (rows.map (·.instruction)) := by
   have checks := expand_instruction_checks source rows expanded
   cases shape : source.instruction.expand with
-  | none => simp only [shape] at checks
-  | some result =>
-    cases result with
-    | native instruction =>
+  | nativeInstr instruction =>
       simp only [shape] at checks
       rw [checks.1]
       exact native instruction checks.2.1
-    | sequence instructions =>
+  | expandedInstr program =>
       simp only [shape] at checks
       rw [checks.1]
-      exact sequence instructions checks.2.1
+      exact sequence program.instrs checks.2.1
 
 end ExpansionFacts

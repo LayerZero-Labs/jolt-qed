@@ -1,5 +1,5 @@
 import JoltConstraints.translation.Constraints.RightLookupAdd
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.theorems.Completeness.Helpers.AddressSum
 import JoltConstraints.theorems.witness_domain
 import JoltConstraints.theorems.Completeness.Helpers.AddressWindow

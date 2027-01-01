@@ -28,7 +28,7 @@ theorem honestWitness_rs2RaEqBytecodeRead
       TraceWitness.bytecodePc, bytecodeRegisterSelector, bytecodeRow, h]
     cases hinst :
       trace.bytecode[↑(trace.rows[↑t].rowIndex)].instruction <;>
-      simp [bytecodeRs2Register, eq_comm]
+      simp [bytecodeRs2Register, JoltISA.Instr.rs2Operand?, eq_comm]
   · simp [HonestTrace.honestWitness, TraceWitness.Rs2Ra,
       TraceWitness.bytecodePc, bytecodeRegisterSelector, bytecodeRow, h]
 

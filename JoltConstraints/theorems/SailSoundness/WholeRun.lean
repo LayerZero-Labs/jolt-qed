@@ -154,55 +154,37 @@ theorem SourceInstruction.haltKind_of_row (source : SourceInstructionRow SourceI
     (row : JoltInstructionRow) (member : row ∈ rows) (kind : JoltHaltKind)
     (halts : row.instruction.haltKind? = some kind) :
     source.instruction.haltKind? = some kind := by
-  unfold expand_instruction at expanded
-  cases expands : source.instruction.expand with
+  obtain ⟨result, expands, rowsEq⟩ := expand_instruction_instrs source rows expanded
+  have inInstrs : row.instruction ∈ result.instrs := by
+    rw [← rowsEq]
+    exact List.mem_map_of_mem member
+  cases sourceKind : source.instruction.haltKind? with
   | none =>
-    rw [expands] at expanded
-    cases expanded
-  | some result =>
-    have inInstrs : row.instruction ∈ result.instrs := by
-      rw [expands] at expanded
-      cases result with
-      | native instruction =>
-        simp only [Option.some.injEq] at expanded
-        subst expanded
-        simp only [List.mem_singleton] at member
-        subst member
-        simp [ExpandedSource.instrs]
-      | sequence instructions =>
-        simp only at expanded
-        split at expanded
-        · cases expanded
-        · simp only [Option.some.injEq] at expanded
-          subst expanded
-          simp only [stamp_sequence, List.mem_map] at member
-          obtain ⟨_, inZip, rfl⟩ := member
-          exact List.fst_mem_of_mem_zipIdx inZip
-    cases sourceKind : source.instruction.haltKind? with
-    | none =>
-      have noHalt := List.all_eq_true.mp (expand_no_halts _ _ expands sourceKind) _ inInstrs
-      rw [halts] at noHalt
-      cases noHalt
-    | some _ =>
-      rw [← sourceKind]
-      unfold SourceInstruction.haltKind? at sourceKind ⊢
-      split at sourceKind
-      · rename_i isHalt
-        rw [isHalt] at expands
-        simp only [SourceInstruction.expand, Option.some.injEq] at expands
-        subst expands
-        simp [ExpandedSource.ofNative, ExpandedSource.instrs, JoltISA.Instr.rewriteNative] at inInstrs
-        rw [inInstrs] at halts
-        exact halts
-      · rename_i isHalt
-        rw [isHalt] at expands
-        simp only [SourceInstruction.expand, Option.some.injEq] at expands
-        subst expands
-        simp [ExpandedSource.ofProgram, ExpandedSource.instrs, JoltISA.ebreakProgramAuto,
-          JoltISA.Program.instrs] at inInstrs
-        rw [inInstrs] at halts
-        exact halts
-      · cases sourceKind
+    have noHalt := List.all_eq_true.mp (expand_no_halts _ _ expands sourceKind) _ inInstrs
+    rw [halts] at noHalt
+    cases noHalt
+  | some _ =>
+    rw [← sourceKind]
+    unfold SourceInstruction.haltKind? at sourceKind ⊢
+    split at sourceKind
+    · rename_i isHalt
+      rw [isHalt] at expands
+      simp only [SourceInstruction.expand,
+        JoltISA.Native.toInstr] at expands
+      subst expands
+      simp [JoltISA.JoltExecution.ofNative, JoltISA.JoltExecution.instrs, JoltISA.Instr.rewriteNative] at inInstrs
+      rw [inInstrs] at halts
+      exact halts
+    · rename_i isHalt
+      rw [isHalt] at expands
+      simp only [SourceInstruction.expand,
+        JoltISA.Expanded.expand] at expands
+      subst expands
+      simp [JoltISA.JoltExecution.ofProgram, JoltISA.JoltExecution.instrs, JoltISA.ebreakProgramAuto,
+        JoltISA.Program.instrs] at inInstrs
+      rw [inInstrs] at halts
+      exact halts
+    · cases sourceKind
 
 theorem JoltInstance.rowAt_eq {x : JoltInstance SourceInstruction}
     (bytecode : Array JoltInstructionRow) (expanded : expand_program x.program = some bytecode)
@@ -321,7 +303,7 @@ theorem JoltRunInvariant.source_rows {x : JoltInstance SourceInstruction}
     (initialized : x.initial_state privateInputs = some init) (accepted : x.bytecode.isSome)
     (source : SourceInstructionRow SourceInstruction) (member : source ∈ x.program.instructions.toList)
     (i : RiscvInstruction) (isRiscv : source.instruction = .riscv i)
-    (expanded : ExpandedSource) (expands : source.instruction.expand = some expanded)
+    (expanded : JoltISA.JoltExecution) (expands : source.instruction.expand = expanded)
     {js js' : SailJoltState} (inv : JoltRunInvariant x init js)
     (runs : RowsRun expanded.instrs (advance_pc source.address source.is_compressed js) js') :
     JoltRunInvariant x init js' := by
@@ -362,7 +344,7 @@ theorem sail_block_step {x : JoltInstance SourceInstruction}
     (source : SourceInstructionRow SourceInstruction) (member : source ∈ x.program.instructions.toList)
     (i : RiscvInstruction) (isRiscv : source.instruction = .riscv i)
     (noHalt : source.instruction.haltKind? = none)
-    (expanded : ExpandedSource) (expands : source.instruction.expand = some expanded)
+    (expanded : JoltISA.JoltExecution) (expands : source.instruction.expand = expanded)
     (js js' : SailJoltState) (inv : JoltRunInvariant x init js)
     (atSource : js.sail.regs.get? Register.nextPC = some source.address)
     (runs : RowsRun expanded.instrs (advance_pc source.address source.is_compressed js) js')
@@ -470,7 +452,7 @@ theorem sail_block_step {x : JoltInstance SourceInstruction}
     intro a ha
     rw [syncedG.regs _ (by decide)] at ha
     exact nextEven a ha
-  have expandsI : (SourceInstruction.riscv i).expand = some expanded := isRiscv ▸ expands
+  have expandsI : (SourceInstruction.riscv i).expand = expanded := isRiscv ▸ expands
   obtain ⟨h⟩ := SailBundles.bundle i expanded expandsI ctx nextEvenG runsG
   have presentY := SailBlock.project_present g' (SailBlock.rows_present _ _ _ runsG presentP)
   have active : (System.systemProject g').regs.get? Register.hart_state =
@@ -484,7 +466,8 @@ theorem sail_block_step {x : JoltInstance SourceInstruction}
     · subst hE
       simp only [RiscvInstruction.SailMatches] at hm
       subst hm
-      simp only [SourceInstruction.expand, Option.some.injEq] at expandsI
+      simp only [SourceInstruction.expand, SourceInstruction.riscv,
+        JoltISA.Expanded.expand] at expandsI
       subst expandsI
       have run := SailBridge.program_run runsG (by plain_program)
       have hpcP : (System.systemProject Q).regs.get? Register.PC = some source.address := by
@@ -503,7 +486,7 @@ theorem sail_block_step {x : JoltInstance SourceInstruction}
     · have notEbreak : i ≠ .EBREAK := by
         rintro rfl
         rw [isRiscv] at noHalt
-        simp [SourceInstruction.haltKind?] at noHalt
+        simp [SourceInstruction.riscv, SourceInstruction.haltKind?] at noHalt
       have exec := SailBridge.rows_execute i ast hm hE notEbreak expanded expandsI Q g' linked h runsG
       rw [linked] at exec
       have tryStep := stepOf 0 _ _ exec (fun o e => by cases e)

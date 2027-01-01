@@ -4,8 +4,8 @@ import JoltConstraints.theorems.Completeness.Helpers.LookupWriteProofHelpers
 import JoltConstraints.theorems.Completeness.Helpers.FloorMemory
 import JoltConstraints.theorems.Completeness.Helpers.MemoryValueFacts
 import JoltConstraints.theorems.witness_domain
-import JoltConstraints.translation.honest_witness_helpers.ram_inc
-import JoltConstraints.translation.witness_helpers.ram_ra
+import JoltConstraints.translation.witness.honest_helpers.ram_inc
+import JoltConstraints.translation.witness.helpers.ram_ra
 
 open LeanRV64D
 

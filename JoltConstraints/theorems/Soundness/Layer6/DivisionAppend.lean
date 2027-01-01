@@ -1654,7 +1654,7 @@ private theorem division_replay_complete_transfer
             rw [candidateValue]
             exact division_replay_selected_value params run candidate replay
               (expansionRowCount context.bytecode first) pre candidateSize replayed.size
-              preFrames JoltConstraints.rs1Operand? JoltConstraints.bytecodeRs1Register
+              preFrames JoltISA.Instr.rs1Operand? JoltConstraints.bytecodeRs1Register
               JoltConstraints.bytecodeRs1Register_eq_rs1Operand
               (TraceWitness.Rs1Value (F := F) params)
               (JoltConstraints.rs1Value_real (F := F) params)
@@ -1677,7 +1677,7 @@ private theorem division_replay_complete_transfer
             rw [candidateValue]
             exact division_replay_selected_value params run candidate replay
               (expansionRowCount context.bytecode first) pre candidateSize replayed.size
-              preFrames JoltConstraints.rs2Operand? JoltConstraints.bytecodeRs2Register
+              preFrames JoltISA.Instr.rs2Operand? JoltConstraints.bytecodeRs2Register
               JoltConstraints.bytecodeRs2Register_eq_rs2Operand
               (TraceWitness.Rs2Value (F := F) params)
               (JoltConstraints.rs2Value_real (F := F) params)
@@ -1841,15 +1841,15 @@ private theorem division_replay_complete_transfer
               ⟨replay.rows.size, bound⟩ := Fin.ext equalSize
         rw [sameColumn] at value
         have decoded : TraceWitness.sourceRegisterAddress
-            (JoltRegisterEncoding.source (BitVec.ofFin register)) = register := by
-          simpa using JoltConstraints.Soundness.source_encode_decode (BitVec.ofFin register)
+            (JoltISA.RegisterEncoding.source (BitVec.ofFin register)) = register := by
+          simpa using JoltConstraints.RegisterEncoding.source_encode_decode (BitVec.ofFin register)
         have keepSource : ¬ IsInstructionTemporary
             (TraceWitness.sourceRegisterAddress
-              (JoltRegisterEncoding.source (BitVec.ofFin register))) := by
+              (JoltISA.RegisterEncoding.source (BitVec.ofFin register))) := by
           rw [decoded]
           exact persistent
         have sourceEq := divisionFrame_sourceValue
-          (JoltRegisterEncoding.source (BitVec.ofFin register))
+          (JoltISA.RegisterEncoding.source (BitVec.ofFin register))
           (TraceWitness.finalTraceState candidate.toTrace) honestPost
           finalFrame same.sail keepSource
         rw [replayed.finalPost]

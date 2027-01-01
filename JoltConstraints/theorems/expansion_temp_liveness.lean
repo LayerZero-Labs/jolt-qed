@@ -5,7 +5,7 @@ reservations at 32 and 33, and are deliberately excluded here.
 See : jolt/crates/jolt-program/src/expand/allocator.rs:1-15, 115-139, 184-199
       (ff6fc6568)
 -/
-import JoltConstraints.translation.expansion_helpers
+import JoltBytecode.JoltISA.Expansion
 
 open LeanRV64D
 
@@ -111,8 +111,8 @@ theorem firstAccessIsWrite_tail (register : JoltISA.VReg) (row : Instr)
     cases wrote
   · exact pending
 
-def ExpandedTempsOk : ExpandedSource → Prop
-  | .native row => tempsReadAfterWrite [row] = true
-  | .sequence rows => tempsReadAfterWrite rows = true
+def ExpandedTempsOk : JoltISA.JoltExecution → Prop
+  | .nativeInstr row => tempsReadAfterWrite [row] = true
+  | .expandedInstr program => tempsReadAfterWrite program.instrs = true
 
 end ExpansionTempLiveness

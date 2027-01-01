@@ -11,7 +11,7 @@ For example, a panic halt records panic even when its destination is virtual.
 This bytecode-only calculation is a candidate to move into JoltBytecode. -/
 theorem execHalt_afterWriteDst (kind : JoltHaltKind) (dst : Dst) (src : Src) (imm : BitVec 12)
     (pre : SailJoltState) (link address : BitVec 64)
-    (canonical : JoltRegisterEncoding.destinationIsCanonical dst = true)
+    (canonical : JoltISA.RegisterEncoding.destinationIsCanonical dst = true)
     (pc : pre.sail.regs.get? Register.PC = some address)
     (nextPC : pre.sail.regs.get? Register.nextPC = some link) :
     execInstr (haltRow kind dst src imm) pre = .ok RETIRE_SUCCESS
@@ -61,7 +61,7 @@ theorem execWithTapeAnswer_halt (kind : JoltHaltKind) (dst : Dst) (src : Src) (i
     (shape : instruction = haltRow kind dst src imm)
     (answer : BitVec 64) (advice : instruction.RuntimeAdvice)
     (pre : SailJoltState) (link address : BitVec 64)
-    (canonical : JoltRegisterEncoding.destinationIsCanonical dst = true)
+    (canonical : JoltISA.RegisterEncoding.destinationIsCanonical dst = true)
     (pc : pre.sail.regs.get? Register.PC = some address)
     (nextPC : pre.sail.regs.get? Register.nextPC = some link) :
     execWithTapeAnswer (instruction.withRuntimeAdvice advice) answer pre = .ok RETIRE_SUCCESS
@@ -106,7 +106,7 @@ theorem halt_step
   have jump : JoltMetadata.opcodeFlag row.instruction .Jump = true := by
     cases kind <;> rw [instruction] <;> rfl
   have encoded := jump_write_value joltField context equations selected rowIs jump noWrap
-  have canonical := instruction_destination_canonical _ _
+  have canonical := JoltConstraints.RegisterEncoding.instruction_destination_canonical _ _
     (bytecodeRow_rowOk context rowIs).canonical destination
   constructor
   · exact execWithTapeAnswer_halt kind dst src imm row.instruction instruction answer advice

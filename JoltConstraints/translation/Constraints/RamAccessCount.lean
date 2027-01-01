@@ -1,4 +1,4 @@
-import JoltConstraints.translation.witness
+import JoltConstraints.translation.witness.witness
 import Mathlib.Algebra.Field.Defs
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 

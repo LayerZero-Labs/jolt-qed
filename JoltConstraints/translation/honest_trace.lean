@@ -4,6 +4,9 @@ instruction execution, initialization, row linkage and termination. The program
 and input assumptions below are the existing conditions on Rust-accepted runs.
 -/
 import JoltConstraints.translation.trace
+import JoltBytecode.InstructionEquivalence.Instructions.ALUAdviceFamily.Div_math
+import JoltBytecode.InstructionEquivalence.Instructions.ALUAdviceFamily.Divw_math
+import JoltBytecode.InstructionEquivalence.Instructions.ALUAdviceFamily.Divuw_math
 
 open LeanRV64D
 
@@ -153,14 +156,14 @@ def SourceInstruction.honestTracerAdvice (source : SourceInstruction) (state : S
     List (BitVec 64) :=
   let value (register : regidx) := JoltISA.sourceValue (.xreg register) state
   match source with
-  | .riscv (.DIV _ rs1 rs2 _) => [sail_div_value (value rs1) (value rs2) false]
-  | .riscv (.DIVU _ rs1 rs2 _) => [sail_div_value (value rs1) (value rs2) true]
-  | .riscv (.REM _ rs1 rs2 _) => [rem_advice_value (value rs1) (value rs2)]
-  | .riscv (.REMU _ rs1 rs2 _) => [sail_div_value (value rs1) (value rs2) true]
-  | .riscv (.DIVW _ rs1 rs2 _) => [divw_advice_value (value rs1) (value rs2)]
-  | .riscv (.DIVUW _ rs1 rs2 _) => [sail_divuw_advice (value rs1) (value rs2)]
-  | .riscv (.REMW _ rs1 rs2 _) => [remw_advice_value (value rs1) (value rs2)]
-  | .riscv (.REMUW _ rs1 rs2 _) => [sail_divuw_advice (value rs1) (value rs2)]
+  | .expanded (.DIV _ rs1 rs2 _) => [sail_div_value (value rs1) (value rs2) false]
+  | .expanded (.DIVU _ rs1 rs2 _) => [sail_div_value (value rs1) (value rs2) true]
+  | .expanded (.REM _ rs1 rs2 _) => [rem_advice_value (value rs1) (value rs2)]
+  | .expanded (.REMU _ rs1 rs2 _) => [sail_div_value (value rs1) (value rs2) true]
+  | .expanded (.DIVW _ rs1 rs2 _) => [divw_advice_value (value rs1) (value rs2)]
+  | .expanded (.DIVUW _ rs1 rs2 _) => [sail_divuw_advice (value rs1) (value rs2)]
+  | .expanded (.REMW _ rs1 rs2 _) => [remw_advice_value (value rs1) (value rs2)]
+  | .expanded (.REMUW _ rs1 rs2 _) => [sail_divuw_advice (value rs1) (value rs2)]
   | _ => []
 
 -- The value the honest tracer gives the VirtualAdvice at step `n`, where step `n` is

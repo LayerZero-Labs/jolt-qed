@@ -1,6 +1,6 @@
 import Mathlib.Data.Nat.GCD.Basic
 import JoltBytecode.MathlibTactics
-import JoltConstraints.translation.witness
+import JoltConstraints.translation.witness.witness
 import LeanRV64D.Defs
 
 open LeanRV64D

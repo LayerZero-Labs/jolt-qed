@@ -1,4 +1,7 @@
 import JoltConstraints.translation.metadata
+import JoltBytecode.InstructionEquivalence.ProofSupport.RegisterAccess
+import JoltBytecode.InstructionEquivalence.ProofSupport.Memory.MmuJolt
+import JoltBytecode.InstructionEquivalence.ProofSupport.Preservation
 
 open LeanRV64D
 

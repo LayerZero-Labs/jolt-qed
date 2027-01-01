@@ -6,8 +6,8 @@ set_option autoImplicit false
 
 -- The Jolt Instructions that can end a program
 def SourceInstruction.haltKind? : SourceInstruction → Option JoltHaltKind
-  | .jolt .JoltSuccess => some .success
-  | .riscv .EBREAK => some .panic
+  | .native .JoltSuccess => some .success
+  | .expanded .EBREAK => some .panic
   | _ => none
 
 -- Get the instruction at the current PC

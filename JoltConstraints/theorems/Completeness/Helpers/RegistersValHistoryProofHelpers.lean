@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.Completeness.Helpers.RegistersValProofHelpers
 import JoltConstraints.theorems.Completeness.Helpers.PrefixSum
-import JoltConstraints.translation.witness_helpers.registers_val
+import JoltConstraints.translation.witness.helpers.registers_val
 
 open LeanRV64D
 
@@ -31,7 +31,7 @@ private theorem register42_real_write_delta
     (hb : t.val < trace.rows.size) :
     TraceWitness.RdWa p trace register t *
       (TraceWitness.RdWriteValue p trace t -
-        ((JoltISA.sourceValue (register42_srcOfAddress register)
+        ((JoltISA.sourceValue (TraceWitness.sourceOfRegisterAddress register)
           (trace.rows[t.val]'hb).preState).toNat : F)) =
       TraceWitness.RdWa p trace register t * TraceWitness.RdInc p trace t := by
   let row := trace.rows[t.val]'hb
@@ -52,7 +52,7 @@ private theorem register42_real_write_delta
     unfold TraceWitness.RdWriteValue
     simp only [dite_eq_left hb]
     rfl
-  have hcanon : JoltRegisterEncoding.instructionIsCanonical instr = true :=
+  have hcanon : JoltISA.RegisterEncoding.instructionIsCanonical instr = true :=
     trace.registerOperandsCanonical row.rowIndex
   cases hd : instr.destination? with
   | none =>
@@ -60,7 +60,7 @@ private theorem register42_real_write_delta
       simp
   | some dst =>
       by_cases hselected : register = TraceWitness.destinationRegisterAddress dst
-      · have hcanondst := register42_instruction_destination_canonical instr dst hcanon hd
+      · have hcanondst := JoltConstraints.RegisterEncoding.instruction_destination_canonical instr dst hcanon hd
         have hsrcdst := register42_srcOfDestinationAddress dst hcanondst
         simp only [hselected, hinc, hwrite]
         rw [register42_rdValue_eq_destination,
@@ -98,10 +98,10 @@ private theorem register42_registersVal_real_step
     (register : Fin 128) (n : Nat) (hb : n < trace.rows.size)
     (hnext : n + 1 < p.traceLength)
     (hpre : TraceWitness.RegistersVal (F := F) p trace register ⟨n, by omega⟩ =
-      ((JoltISA.sourceValue (register42_srcOfAddress register)
+      ((JoltISA.sourceValue (TraceWitness.sourceOfRegisterAddress register)
         (trace.rows[n]'hb).preState).toNat : F)) :
     TraceWitness.RegistersVal p trace register ⟨n + 1, hnext⟩ =
-      ((JoltISA.sourceValue (register42_srcOfAddress register)
+      ((JoltISA.sourceValue (TraceWitness.sourceOfRegisterAddress register)
         (trace.rows[n]'hb).postState).toNat : F) := by
   have hstep := register42_registersVal_succ (F := F) p trace register n hnext
   have hdelta := register42_real_write_delta (F := F) p trace register ⟨n, by omega⟩ hb
@@ -118,7 +118,7 @@ theorem register42_registersVal_preState
     (register : Fin 128) (n : Nat) (hn : n < trace.rows.size) :
     TraceWitness.RegistersVal (F := F) p trace register
       ⟨n, Nat.lt_of_lt_of_le hn traceFits.traceFits⟩ =
-    ((JoltISA.sourceValue (register42_srcOfAddress register)
+    ((JoltISA.sourceValue (TraceWitness.sourceOfRegisterAddress register)
       (trace.rows[n]'hn).preState).toNat : F) := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -139,13 +139,13 @@ theorem register42_registersVal_preState
           have hstep := register42_registersVal_real_step (F := F)
             p trace register m hm hnext hmp
           have hlink := register42_trace_register_link trace
-            (register42_srcOfAddress register) m hm hn
+            (TraceWitness.sourceOfRegisterAddress register) m hm hn
           calc
             TraceWitness.RegistersVal p trace register
                 ⟨m + 1, Nat.lt_of_lt_of_le hn traceFits.traceFits⟩ =
-                ((JoltISA.sourceValue (register42_srcOfAddress register)
+                ((JoltISA.sourceValue (TraceWitness.sourceOfRegisterAddress register)
                   (trace.rows[m]'hm).postState).toNat : F) := hstep
-            _ = ((JoltISA.sourceValue (register42_srcOfAddress register)
+            _ = ((JoltISA.sourceValue (TraceWitness.sourceOfRegisterAddress register)
                   (trace.rows[m + 1]'hn).preState).toNat : F) := by rw [hlink]
 
 private theorem register42_registersVal_step

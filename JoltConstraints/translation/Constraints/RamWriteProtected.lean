@@ -1,5 +1,5 @@
 import JoltConstraints.translation.program
-import JoltConstraints.translation.witness
+import JoltConstraints.translation.witness.witness
 
 set_option autoImplicit false
 

@@ -36,7 +36,7 @@ private theorem canonicalNoOp_inputs (zero : witness.RegistersVal 0 t = 0) :
     witness.LeftInstructionInput t = 0 ∧ witness.RightInstructionInput t = 0 := by
   have source := rs1Value_of_selected_bytecode charAbove2pow127 context equations t chosen selected
   have sourceZero : witness.Rs1Value t = 0 := by
-    simpa [present, noOp, JoltISA.Instr.canonicalNoOp, bytecodeRs1Register,
+    simpa [present, noOp, JoltISA.Instr.canonicalNoOp, bytecodeRs1Register, JoltISA.Instr.rs1Operand?,
       TraceWitness.sourceRegisterAddress, zero] using source
   have immediate := imm_of_selected_bytecode charAbove2pow127 context equations t chosen selected
   have immediateZero : witness.Imm t = 0 := by
@@ -102,7 +102,7 @@ private theorem canonicalNoOp_rdInc
   have writeZero : witness.RdWriteValue t = 0 := by
     simpa [writeOne, output] using equations.rdWriteEqLookupIfWriteLookupToRd t
   have write := rdWriteValue_of_selected_bytecode charAbove2pow127 context equations t chosen selected
-  simpa [present, noOp, JoltISA.Instr.canonicalNoOp, bytecodeRdRegister,
+  simpa [present, noOp, JoltISA.Instr.canonicalNoOp, bytecodeRdRegister, JoltISA.Instr.destination?,
     TraceWitness.capturedDestination, TraceWitness.destinationRegisterAddress,
     zero, writeZero] using write.symm
 
@@ -118,9 +118,9 @@ private theorem canonicalNoOp_of_destination_zero
   | some destination =>
     have addressZero : TraceWitness.destinationRegisterAddress destination = 0 := by
       simpa [destinationIs] using destinationZero
-    have canonical := instruction_destination_canonical _ _ rowOk.canonical destinationIs
+    have canonical := JoltConstraints.RegisterEncoding.instruction_destination_canonical _ _ rowOk.canonical destinationIs
     have destinationEq : destination = .xreg (.Regidx 0) :=
-      destinationRegisterAddress_injective canonical rfl addressZero
+      JoltConstraints.RegisterEncoding.destinationRegisterAddress_injective canonical rfl addressZero
     subst destination
     exact rowOk.valid.x0DestinationIsNoOp _ destinationIs rfl
 

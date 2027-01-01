@@ -1,5 +1,5 @@
 import JoltConstraints.translation.Constraints.BytecodeRaAtEntryEqOne
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.theorems.trace_interface
 import JoltConstraints.theorems.witness_domain
 

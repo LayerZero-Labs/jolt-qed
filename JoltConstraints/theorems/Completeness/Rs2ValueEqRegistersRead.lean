@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.Completeness.Helpers.RegistersReadProofHelpers
 import JoltConstraints.translation.Constraints.Rs2ValueEqRegistersRead
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.theorems.Completeness.Helpers.RegistersReadProofHelpers
 import JoltConstraints.theorems.witness_domain
 
@@ -33,26 +33,26 @@ theorem honestWitness_rs2ValueEqRegistersRead
         TraceWitness.RegistersVal params trace register t
   by_cases hb : t.val < trace.rows.size
   · let instr := trace.bytecode[(trace.rows[t.val]'hb).rowIndex].instruction
-    have hcanon : JoltRegisterEncoding.instructionIsCanonical instr = true :=
+    have hcanon : JoltISA.RegisterEncoding.instructionIsCanonical instr = true :=
       trace.registerOperandsCanonical (trace.rows[t.val]'hb).rowIndex
     have hra := rs2Ra_real (F := F) params trace t hb
     rw [rs2Value_real (F := F) params trace t hb]
-    change (match rs2Operand? instr with
+    change (match JoltISA.Instr.rs2Operand? instr with
       | some src => ((JoltISA.sourceValue src (trace.rows[t.val]'hb).preState).toNat : F)
       | none => 0) = _
     change ∀ register, TraceWitness.Rs2Ra (F := F) params trace register t =
-      match rs2Operand? instr with
+      match JoltISA.Instr.rs2Operand? instr with
       | some src => if register = TraceWitness.sourceRegisterAddress src then 1 else 0
       | none => 0 at hra
     simp only [hra]
-    cases hs : rs2Operand? instr with
+    cases hs : JoltISA.Instr.rs2Operand? instr with
     | none => simp
     | some src =>
         simp only [ite_mul, one_mul, zero_mul]
         rw [Finset.sum_ite_eq' Finset.univ (TraceWitness.sourceRegisterAddress src)]
         simp only [Finset.mem_univ, ↓reduceIte]
         rw [registersVal_source_eq_preState (F := F) params trace traceFits
-          initialRegistersZero t hb src (rs2Operand_canonical instr src hcanon hs)]
+          initialRegistersZero t hb src (JoltConstraints.RegisterEncoding.rs2Operand_canonical instr src hcanon hs)]
   · simp [TraceWitness.Rs2Value, TraceWitness.Rs2Ra, hb]
 
 end JoltConstraints

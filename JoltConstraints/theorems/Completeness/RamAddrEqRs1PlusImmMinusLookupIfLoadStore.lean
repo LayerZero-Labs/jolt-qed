@@ -1,5 +1,5 @@
 import JoltConstraints.translation.Constraints.RamAddrEqRs1PlusImmMinusLookupIfLoadStore
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.theorems.witness_domain
 import JoltConstraints.theorems.Completeness.Helpers.AddressWindow
 
@@ -75,7 +75,7 @@ theorem honestWitness_ramAddrEqRs1PlusImmMinusLookupIfLoadStore
         simp [TraceWitness.RamAddress, inside, recorded]
       have rs1 : TraceWitness.Rs1Value (F := F) params trace t =
           ((JoltISA.sourceValue base (trace.rows[t.val]'inside).preState).toNat : F) := by
-        have operand : rs1Operand?
+        have operand : JoltISA.Instr.rs1Operand?
             trace.bytecode[(trace.rows[t.val]'inside).rowIndex].instruction = some base := by
           rcases access with ⟨_, load⟩ | ⟨_, store⟩
           · exact load.metadata.rs1Operand

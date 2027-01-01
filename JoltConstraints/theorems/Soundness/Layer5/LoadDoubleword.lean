@@ -35,8 +35,8 @@ include context rowIs loadRow in
 For example, a floor load's temporary destination 40 is a canonical virtual
 register. -/
 theorem LoadRow.canonical :
-    JoltRegisterEncoding.destinationIsCanonical destination = true ∧
-    JoltRegisterEncoding.sourceIsCanonical base = true := by
+    JoltISA.RegisterEncoding.destinationIsCanonical destination = true ∧
+    JoltISA.RegisterEncoding.sourceIsCanonical base = true := by
   have valid := (bytecodeRow_rowOk context rowIs).canonical
   rw [loadRow.metadata.canonical] at valid
   simpa only [Bool.and_eq_true] using valid

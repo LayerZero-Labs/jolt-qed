@@ -1,7 +1,7 @@
 import JoltConstraints.translation.Constraints.RamReadEqRamWriteIfLoad
 import JoltConstraints.theorems.Completeness.Helpers.MemoryValueFacts
 import JoltConstraints.theorems.witness_domain
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 
 open LeanRV64D
 

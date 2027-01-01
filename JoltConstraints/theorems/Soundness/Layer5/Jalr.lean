@@ -50,9 +50,11 @@ theorem jalr_step
         (fun register => live register ∨ register = TraceWitness.destinationRegisterAddress destination)
         witness ⟨t.val + 1, next⟩ post) := by
   dsimp only
-  have canonical : JoltRegisterEncoding.destinationIsCanonical destination = true ∧
-      JoltRegisterEncoding.sourceIsCanonical base = true := by
-    simpa only [instruction, JoltRegisterEncoding.instructionIsCanonical, Bool.and_eq_true]
+  have canonical : JoltISA.RegisterEncoding.destinationIsCanonical destination = true ∧
+      JoltISA.RegisterEncoding.sourceIsCanonical base = true := by
+    simpa only [instruction, JoltISA.RegisterEncoding.instructionIsCanonical,
+      JoltISA.Instr.destination?, JoltISA.Instr.rs1Operand?, JoltISA.Instr.rs2Operand?,
+      Option.all_some, Option.all_none, Bool.and_true, Bool.true_and, Bool.and_eq_true]
       using (bytecodeRow_rowOk context rowIs).canonical
   have baseRead := (registers.read base canonical.2 baseLive).1
   have encoded := JoltInstance.selected_jump_link_write_value joltField inst inputs witness
@@ -62,8 +64,8 @@ theorem jalr_step
   have prepared : RegisterAgreementOn live witness t middle := by
     refine ⟨insert_keeps_present _ _ _ registers.present, ?_⟩
     intro register isLive
-    rw [show sourceValue (JoltRegisterEncoding.source (BitVec.ofFin register)) middle =
-      sourceValue (JoltRegisterEncoding.source (BitVec.ofFin register)) pre from
+    rw [show sourceValue (JoltISA.RegisterEncoding.source (BitVec.ofFin register)) middle =
+      sourceValue (JoltISA.RegisterEncoding.source (BitVec.ofFin register)) pre from
         register42_nextPC_preserves_sourceValue _ target pre]
     exact registers.values register isLive
   have written := writeDst_afterWriteDst destination canonical.1

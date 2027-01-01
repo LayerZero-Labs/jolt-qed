@@ -1,4 +1,5 @@
 import JoltConstraints.translation.program
+import JoltBytecode.InstructionEquivalence.ProofSupport.BundleLemmas
 import JoltBytecode.InstructionEquivalence.ProofSupport.HartConfig
 import JoltBytecode.InstructionEquivalence.ProofSupport.Memory.Windows
 

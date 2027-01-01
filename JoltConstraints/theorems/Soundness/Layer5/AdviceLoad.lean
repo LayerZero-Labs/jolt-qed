@@ -74,7 +74,7 @@ theorem adviceLoad_register_step {F : Type} [Field F] {params : WitnessParams}
     context equations selected rowIs (by rw [instructionIs]; rfl) (by rw [instructionIs]; rfl)
   have valid := expanded_adviceLoad_width _ _ context.expands rowIs instructionIs
   have destinationIs : row.instruction.destination? = some destination := by rw [instructionIs]; rfl
-  have canonical := instruction_destination_canonical _ _
+  have canonical := JoltConstraints.RegisterEncoding.instruction_destination_canonical _ _
     (bytecodeRow_rowOk context rowIs).canonical destinationIs
   let prepared := { pre with adviceTape := { pre.adviceTape with
     readPosition := pre.adviceTape.readPosition + width.toNat } }

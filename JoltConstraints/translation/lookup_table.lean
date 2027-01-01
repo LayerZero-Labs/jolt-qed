@@ -1,7 +1,7 @@
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Field.Defs
 import Mathlib.Data.Fintype.Fin
-import JoltConstraints.translation.witness
+import JoltConstraints.translation.witness.witness
 
 set_option autoImplicit false
 

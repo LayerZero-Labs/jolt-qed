@@ -1,6 +1,6 @@
 import JoltConstraints.theorems.execution_conditions
 import JoltConstraints.translation.Constraints.NextPCEqPCPlusOneIfInline
-import JoltConstraints.translation.honest_witness
+import JoltConstraints.translation.witness.honest_witness
 import JoltConstraints.theorems.execution_conditions
 import JoltConstraints.theorems.witness_domain
 

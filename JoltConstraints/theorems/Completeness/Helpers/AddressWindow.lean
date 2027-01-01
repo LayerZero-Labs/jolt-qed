@@ -5,7 +5,7 @@ import JoltConstraints.theorems.Completeness.Helpers.RegistersValProofHelpers
 import JoltConstraints.theorems.layout_facts
 import JoltConstraints.theorems.trace_interface
 import JoltConstraints.theorems.Completeness.Helpers.AddressSum
-import JoltConstraints.translation.witness_helpers.lookup_output
+import JoltConstraints.translation.witness.helpers.lookup_output
 
 /-!
 Retired memory rows never wrap their effective address.

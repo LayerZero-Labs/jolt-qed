@@ -1,8 +1,8 @@
-import JoltConstraints.translation.witness_helpers.pc
-import JoltConstraints.translation.witness_helpers.rs1_value
-import JoltConstraints.translation.witness_helpers.rs2_value
+import JoltConstraints.translation.witness.helpers.pc
+import JoltConstraints.translation.witness.helpers.rs1_value
+import JoltConstraints.translation.witness.helpers.rs2_value
 import JoltConstraints.translation.Constraints.BytecodeReadSelectors
-import JoltConstraints.translation.witness_helpers.ram_state
+import JoltConstraints.translation.witness.helpers.ram_state
 
 open LeanRV64D
 

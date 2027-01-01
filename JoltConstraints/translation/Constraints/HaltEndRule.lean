@@ -1,4 +1,4 @@
-import JoltConstraints.translation.witness
+import JoltConstraints.translation.witness.witness
 import Mathlib.Algebra.Field.Defs
 
 set_option autoImplicit false
